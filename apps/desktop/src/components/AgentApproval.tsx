@@ -73,12 +73,21 @@ export function AgentApproval() {
     }
   }
 
+  // The label stays put while Touch ID is up: a wider button would push Deny
+  // sideways under the cursor. Only the icon changes, at the same size.
   const allowLabel = (label: string) => (
     <>
       {busy === "allow" ? <Spinner /> : needsAuth && <Fingerprint aria-hidden />}
-      {busy === "allow" && needsAuth ? "Confirm with Touch ID" : label}
+      {label}
     </>
   );
+  // Shown in the footer's empty left side, so nothing else moves.
+  const authHint =
+    busy === "allow" && needsAuth ? (
+      <p role="status" className="mr-auto text-xs text-muted-foreground">
+        Confirm with Touch ID
+      </p>
+    ) : null;
 
   const request = current ?? shown;
   const machine = request?.machine;
@@ -118,6 +127,7 @@ export function AgentApproval() {
             can use it.
           </p>
           <SurfaceFooter className="pt-1">
+            {authHint}
             <Button variant="ghost" onClick={() => answer(false)} disabled={busy !== null}>
               Deny
             </Button>
@@ -192,6 +202,7 @@ export function AgentApproval() {
           </div>
 
           <SurfaceFooter className="pt-1">
+            {authHint}
             <Button variant="ghost" onClick={() => answer(false)} disabled={busy !== null}>
               Deny
             </Button>
