@@ -24,8 +24,8 @@ use anyhow::{Context, Result, anyhow, bail};
 use dotsafe_agent::broker::{ApprovalRequest, Broker, Host, ShareView};
 use dotsafe_agent::grants::{Grants, Lifetime, Scope};
 use dotsafe_agent::protocol::PendingInfo;
-use dotsafe_core::audit::AuditEvent;
-use dotsafe_core::share::{Request, RequestFile};
+use dotsafe_core::audit::{AuditEvent, AuditOutcome};
+use dotsafe_core::share::{LogEntry, Request, RequestFile};
 use dotsafe_core::{ShareToken, Vault};
 use uuid::Uuid;
 use zeroize::Zeroizing;
@@ -261,10 +261,12 @@ impl Host for DaemonHost {
                 let _ = dotsafe_core::audit::record(vault, *device, event);
             }
             // No vault to write to: the daemon's own output (its log when
-            // detached), names only.
-            Source::Share(_) => {
+            // detached), names only. A standing share's runs also go to the
+            // bucket, for the user's devices to fold into the audit log
+            // (approve shares' runs were logged when they were approved).
+            Source::Share(share) => {
                 let outcome = format!("{:?}", event.outcome).to_lowercase();
-                let detail = event.detail.map(|d| format!("\t{d}")).unwrap_or_default();
+                let detail = event.detail.as_ref().map(|d| format!("\t{d}")).unwrap_or_default();
                 eprintln!(
                     "{}\t{}\t{outcome}\t{}\t{}\t{}{detail}",
                     crate::local_time(event.at),
@@ -273,6 +275,19 @@ impl Host for DaemonHost {
                     event.environment,
                     event.variables.join(",")
                 );
+                let ran = matches!(event.outcome, AuditOutcome::Allowed | AuditOutcome::Failed);
+                if let (true, Ok(ShareView::Values(snapshot))) = (ran, share.view(false)) {
+                    let entry = LogEntry {
+                        at: event.at,
+                        host: dotsafe_integrations::approvals::host_name(),
+                        client: event.actor,
+                        command: vec![event.summary],
+                        environment: event.environment.strip_prefix("share/").unwrap_or(&event.environment).to_string(),
+                        variables: event.variables,
+                        outcome: event.detail,
+                    };
+                    crate::share::log_run(&share.token, &snapshot.logs, &entry);
+                }
             }
         }
     }

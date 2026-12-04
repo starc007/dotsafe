@@ -356,7 +356,10 @@ pub async fn push_shares(state: State<'_, AppState>) -> CmdResult<Vec<SharePushV
     let (vault, device, config) = shared(&state).await?;
     off_thread(move || {
         let bucket = bucket_of(&config)?.ok_or_else(|| CmdError::other("Set up a share bucket first."))?;
-        Ok(push_views(flow::sync(&vault, &bucket, device)?))
+        let pushed = push_views(flow::sync(&vault, &bucket, device)?);
+        // Best effort: what machines logged is read again on the next push.
+        let _ = flow::collect_logs(&vault, &bucket, device);
+        Ok(pushed)
     })
     .await
 }
@@ -380,10 +383,27 @@ fn push_all(vault: &Vault, config: &Config, device: Uuid) -> CmdResult<Vec<Share
     }
 }
 
+/// Folds what machines with standing shares logged into the audit log.
+/// Returns how many runs were added; no keychain read or network call
+/// without a standing share.
+fn collect_all(vault: &Vault, config: &Config, device: Uuid) -> CmdResult<usize> {
+    let now = now_ms();
+    let standing = |s: &dotsafe_core::Share| s.mode == ShareMode::Standing && (s.is_live(now) || s.in_bucket());
+    if !share::shares(&vault.list()?).iter().any(standing) {
+        return Ok(0);
+    }
+    match bucket_of(config)? {
+        Some(bucket) => Ok(flow::collect_logs(vault, &bucket, device)?),
+        None => Ok(0),
+    }
+}
+
 /// Pushes shares a few seconds after the vault changes (an edit here, the
 /// CLI, or a sync from another device), and hourly to renew leases. Runs
 /// off the session lock, like background sync. Emits `shares-changed` when
-/// it did something, so Settings → Access refreshes.
+/// it did something, so Settings → Access refreshes. Each time, it also
+/// folds the runs machines logged into the audit log, and emits
+/// `agent-activity` so Settings → Agents shows them.
 pub fn spawn_pusher(state: AppState, app: AppHandle) {
     std::thread::spawn(move || {
         let mut watch = FolderWatch::default();
@@ -405,6 +425,11 @@ pub fn spawn_pusher(state: AppState, app: AppHandle) {
                 && !results.is_empty()
             {
                 let _ = app.emit("shares-changed", ());
+            }
+            if let Ok(added) = collect_all(&vault, &config, config.device_id)
+                && added > 0
+            {
+                let _ = app.emit("agent-activity", ());
             }
         }
     });

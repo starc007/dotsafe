@@ -90,7 +90,7 @@ There's no limit on how many shares you create. Only the device that creates one
 | `dotsafe daemon [--detach] [--for 8h]` | Keep the vault unlocked in memory for agents and [cron jobs](/docs/servers), without the app |
 | `dotsafe approve [id] [--for once\|1h\|stop \| --deny \| --list]` | Answer commands waiting in the daemon (asks for the master password) |
 | `dotsafe proxy list \| add \| remove` | Proxy profiles for more API keys |
-| `dotsafe audit [--limit 30]` | What agents asked for, from every device |
+| `dotsafe audit [--limit 30]` | What agents asked for, from every device, and what machines with shares ran |
 
 ## Devices and license
 

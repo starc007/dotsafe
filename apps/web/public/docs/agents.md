@@ -102,11 +102,11 @@ DOTSAFE_SHARE=dss_… dotsafe daemon --share --detach              # on the mach
 > [!WARNING]
 > A command you approve holds its secrets in its environment, and can do what it likes with them. Redaction catches accidents, like a stack trace that prints a key, not a command written to get around it. Read what you approve, and keep grants short. Keys behind the proxy are the exception: the process never has them.
 
-With a share, the daemon holds every value in it, and so can anyone with root on that machine. With `--unattended`, the share's variables are the only limit, so keep the list short and the share brief. Its requests are logged in the daemon's output (`daemon.log` when detached), not in your vault's audit log.
+With a share, the daemon holds every value in it, and so can anyone with root on that machine. With `--unattended`, the share's variables are the only limit, so keep the list short and the share brief. Each run it starts is logged, names only, in the daemon's output (`daemon.log` when detached) and in your vault's audit log, once one of your devices reads it from the share bucket. A machine's log is only as honest as the machine, so treat it as a record, not proof.
 
 ## Audit log
 
-Every agent request is written to an encrypted audit log in the vault, with names only. It covers every device.
+Every agent request is written to an encrypted audit log in the vault, with names only. It covers every device, and the machines you've given shares: their runs show up as `share:<name>` once the app or `dotsafe audit` reads them from the share bucket.
 
 ```bash
 dotsafe audit --limit 50

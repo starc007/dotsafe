@@ -64,6 +64,14 @@ const MAILBOX_DAYS: u64 = 6;
 /// The largest request or answer either side reads.
 pub const MAX_MESSAGE_BYTES: usize = 256 * 1024;
 
+/// Standing shares' run logs: a machine writes a sealed entry (names only)
+/// into a free log slot through a presigned URL from its snapshot, and the
+/// user's devices fold the entries into the vault's audit log.
+const LOG_FORMAT: &str = "dotsafe-share-log";
+const LOG_LABEL: &[u8] = b"dotsafe/v6/share-log";
+/// Runs a machine can log before one of the user's devices reads them.
+pub const LOG_SLOTS: u8 = 16;
+
 const TOKEN_PREFIX: &str = "dss_";
 const TOKEN_VERSION: u8 = 1;
 /// Random bits in a share's object path.
@@ -222,6 +230,20 @@ impl Share {
             ShareMode::Standing => self.object_key(),
             ShareMode::Approve => Ok(format!("m/{}/", hex(&self.path_bytes()?))),
         }
+    }
+
+    /// A standing share's log slot, under its snapshot's key so the expiry
+    /// rule covers it too.
+    pub fn log_key(&self, slot: u8) -> Result<String> {
+        Ok(format!("s/{}/log/{slot}", hex(&self.path_bytes()?)))
+    }
+
+    /// Opens the run log a machine wrote into `slot`. Refuses one that
+    /// fails authentication or was sealed for another slot or share.
+    pub fn open_log(&self, vault_id: Uuid, slot: u8, bytes: &[u8]) -> Result<LogEntry> {
+        let aad = message_aad(LOG_LABEL, vault_id, self.id, &[slot]);
+        let plaintext = open_file(&self.key.0, LOG_FORMAT, LOG_LABEL, bytes, &aad)?;
+        Ok(serde_json::from_slice(&plaintext)?)
     }
 
     /// Approve mode: the object a machine overwrites after writing a request.
@@ -417,12 +439,14 @@ impl Share {
 
     /// The sealed snapshot object for `contents`, stamped with `stamp` (a
     /// [`crate::Vault::stamp`]) so machines can refuse older ones.
-    pub fn seal(&self, vault_id: Uuid, contents: &Contents, stamp: Stamp, now: u64) -> Result<Vec<u8>> {
+    /// `logs` are presigned PUTs for its [`LOG_SLOTS`] log slots, or none.
+    pub fn seal(&self, vault_id: Uuid, contents: &Contents, stamp: Stamp, now: u64, logs: Vec<String>) -> Result<Vec<u8>> {
         let snapshot = Snapshot {
             stamp,
             expires: self.expires,
             lease_until: self.lease_until(now),
             environments: contents.0.clone(),
+            logs,
         };
         let plaintext = crate::vault::padded(serde_json::to_vec(&snapshot)?);
         let key = snapshot_key(&self.key.0);
@@ -623,6 +647,30 @@ pub struct Snapshot {
     pub lease_until: u64,
     /// Each environment's variables, by label.
     pub environments: BTreeMap<String, BTreeMap<String, String>>,
+    /// Presigned PUTs for the share's log slots, so the machine can log its
+    /// runs without a storage key. Empty from devices that predate them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub logs: Vec<String>,
+}
+
+/// A run on a machine with a standing share, as the machine logs it. Names
+/// only, never values.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogEntry {
+    /// Unix milliseconds.
+    pub at: u64,
+    /// The machine's host name, as it says.
+    pub host: String,
+    /// Who ran it: `dotsafe run`, or an agent through `dotsafe daemon`.
+    pub client: String,
+    pub command: Vec<String>,
+    /// The environment's label in the snapshot.
+    pub environment: String,
+    pub variables: Vec<String>,
+    /// How it ended, when the machine knows (`exit 0`); `dotsafe run`
+    /// logs before it starts the command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<String>,
 }
 
 impl Snapshot {
@@ -808,6 +856,18 @@ impl ShareToken {
     /// Where the snapshot is: the bucket's public URL, then `/s/<path>`.
     pub fn snapshot_url(&self) -> String {
         format!("{}/s/{}", self.public_url, hex(&self.path))
+    }
+
+    /// Where the log in `slot` is, to see if it's free.
+    pub fn log_url(&self, slot: u8) -> String {
+        format!("{}/s/{}/log/{slot}", self.public_url, hex(&self.path))
+    }
+
+    /// The sealed log entry for `slot`.
+    pub fn seal_log(&self, slot: u8, entry: &LogEntry) -> Result<Vec<u8>> {
+        let plaintext = crate::vault::padded(serde_json::to_vec(entry)?);
+        let aad = message_aad(LOG_LABEL, self.vault_id, self.share_id, &[slot]);
+        seal_file(&self.key, LOG_FORMAT, LOG_LABEL, &plaintext, &aad)
     }
 
     /// Approve mode: where the mailbox is.
