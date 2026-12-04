@@ -871,3 +871,51 @@ fn approve_shares_answer_requests_with_values_resolved_now() {
     assert!(bucket.objects.lock().unwrap().is_empty(), "{:?}", bucket.objects.lock().unwrap().keys());
     assert!(approvals::answer(&s.vault, &bucket, s.device, &waiting[0], Decision::Once).is_err(), "revoked");
 }
+
+/// A run as `dotsafe run --share` logs it.
+fn run_log(command: &str) -> dotsafe_core::share::LogEntry {
+    dotsafe_core::share::LogEntry {
+        at: now_ms(),
+        host: "ci-runner".into(),
+        client: "dotsafe run".into(),
+        command: command.split(' ').map(str::to_string).collect(),
+        environment: "production".into(),
+        variables: vec!["API_KEY".into(), "PORT".into()],
+        outcome: None,
+    }
+}
+
+#[test]
+fn machines_runs_are_folded_into_the_audit_log() {
+    let s = setup("openai", &[("project_id", "proj_1")], &[]);
+    let env = production(&s);
+    let bucket = MemoryBucket::default();
+    let envs = vec![ShareEnv { id: env.id, only: None }];
+    let (share, token) =
+        shares::create(&s.vault, &bucket, s.device, "ci", ShareMode::Standing, envs, now_ms() + DAY_MS, 14).unwrap();
+    let token = ShareToken::parse(&token).unwrap();
+
+    // The snapshot hands the machine an upload URL for each log slot.
+    let snapshot = token.open(&bucket.object(&share).unwrap(), None, now_ms()).unwrap();
+    assert_eq!(snapshot.logs.len(), usize::from(dotsafe_core::share::LOG_SLOTS));
+    assert!(snapshot.logs[2].ends_with(&share.log_key(2).unwrap()));
+
+    // The machine logs a run in slot 2; slot 5 holds garbage.
+    bucket.put(&share.log_key(2).unwrap(), &token.seal_log(2, &run_log("./deploy.sh --prod")).unwrap()).unwrap();
+    bucket.put(&share.log_key(5).unwrap(), b"not a log").unwrap();
+    assert_eq!(shares::collect_logs(&s.vault, &bucket, s.device).unwrap(), 1);
+    let logged = &dotsafe_core::audit::recent(&s.vault, 1).unwrap()[0];
+    assert_eq!((logged.actor.as_str(), logged.summary.as_str()), ("share:ci", "./deploy.sh --prod"));
+    assert_eq!((logged.environment.as_str(), logged.variables.clone()), ("ci/production", vec!["API_KEY".into(), "PORT".into()]));
+    assert_eq!(logged.detail.as_deref(), Some("on ci-runner, for dotsafe run"));
+    assert!(bucket.get(&share.log_key(2).unwrap()).unwrap().is_none(), "folded entries are deleted");
+    assert!(bucket.get(&share.log_key(5).unwrap()).unwrap().is_none(), "so are unreadable ones");
+    assert_eq!(shares::collect_logs(&s.vault, &bucket, s.device).unwrap(), 0, "each run is added once");
+
+    // Revoking folds what's left before deleting everything.
+    bucket.put(&share.log_key(0).unwrap(), &token.seal_log(0, &run_log("./migrate.sh")).unwrap()).unwrap();
+    shares::revoke(&s.vault, Some(&bucket), s.device, share.id).unwrap();
+    let recent = dotsafe_core::audit::recent(&s.vault, 5).unwrap();
+    assert!(recent.iter().any(|e| e.summary == "./migrate.sh"), "{recent:?}");
+    assert!(bucket.objects.lock().unwrap().is_empty(), "{:?}", bucket.objects.lock().unwrap().keys());
+}

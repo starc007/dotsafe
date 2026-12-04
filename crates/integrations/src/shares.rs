@@ -157,18 +157,25 @@ pub fn revoke(vault: &Vault, bucket: Option<&dyn ShareBucket>, device: Uuid, sha
         };
     }
     let outcome = match bucket {
-        Some(bucket) => remove_objects(vault, bucket, share.clone()).err().map(|e| e.to_string()),
+        Some(bucket) => remove_objects(vault, bucket, device, share.clone()).err().map(|e| e.to_string()),
         None => Some("this machine has no share bucket set up".into()),
     };
     log(vault, device, AuditAction::Revoke, &share.name, "revoked".into(), outcome.clone());
     Ok(outcome)
 }
 
-/// Deletes a share's objects (its snapshot, or its mailbox, doorbell,
-/// requests and answers) and records that they're gone, then updates the
-/// bucket's expiry rules.
-fn remove_objects(vault: &Vault, bucket: &dyn ShareBucket, mut share: Share) -> Result<()> {
+/// Deletes a share's objects (its snapshot and run logs, or its mailbox,
+/// doorbell, requests and answers) and records that they're gone, then
+/// updates the bucket's expiry rules. Runs the machine logged first are
+/// folded into the audit log.
+fn remove_objects(vault: &Vault, bucket: &dyn ShareBucket, device: Uuid, mut share: Share) -> Result<()> {
     bucket.delete(&share.object_key()?)?;
+    if share.mode == ShareMode::Standing {
+        fold_logs(vault, bucket, device, &share);
+        for slot in 0..LOG_SLOTS {
+            bucket.delete(&share.log_key(slot)?)?;
+        }
+    }
     if share.mode == ShareMode::Approve {
         bucket.delete(&share.doorbell_key()?)?;
         for slot in 0..SLOTS {
@@ -197,7 +204,7 @@ pub fn sync(vault: &Vault, bucket: &dyn ShareBucket, device: Uuid) -> Result<Vec
         let (id, name) = (share.id, share.name.clone());
         if !share.is_live(now) {
             if share.in_bucket() {
-                let error = remove_objects(vault, bucket, share).err().map(|e| e.to_string());
+                let error = remove_objects(vault, bucket, device, share).err().map(|e| e.to_string());
                 results.push(ShareResult { share: id, name, action: Action::Deleted, error });
             }
             continue;
@@ -242,6 +249,56 @@ fn push_one(
     share.pushed = Some(Pushed { sha256: digest, at: now });
     vault.put(Record::Share(share))?;
     Ok(Some(action))
+}
+
+/// Folds what machines with standing shares logged into the vault's audit
+/// log, as runs by `share:<name>`, and deletes the entries. Returns how many
+/// runs were added. A share whose slots can't be read is tried again next
+/// time. A machine's log is only as honest as the machine: one that wants
+/// to can skip writing it.
+pub fn collect_logs(vault: &Vault, bucket: &dyn ShareBucket, device: Uuid) -> Result<usize> {
+    let now = now_ms();
+    let shares = share::shares(&vault.list()?);
+    let standing = shares.iter().filter(|s| s.mode == ShareMode::Standing && (s.is_live(now) || s.in_bucket()));
+    Ok(standing.map(|share| fold_logs(vault, bucket, device, share)).sum())
+}
+
+/// [`collect_logs`] for one share. Unreadable entries are deleted too, so a
+/// slot that holds garbage is free again.
+fn fold_logs(vault: &Vault, bucket: &dyn ShareBucket, device: Uuid, share: &Share) -> usize {
+    let mut folded = 0;
+    for slot in 0..LOG_SLOTS {
+        let Ok(key) = share.log_key(slot) else { return folded };
+        let bytes = match bucket.get(&key) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => continue,
+            // Unreachable: leave the rest for next time.
+            Err(_) => return folded,
+        };
+        if let Ok(entry) = share.open_log(vault.id(), slot, &bytes) {
+            let detail = match &entry.outcome {
+                Some(outcome) => format!("on {}, for {}: {outcome}", entry.host, entry.client),
+                None => format!("on {}, for {}", entry.host, entry.client),
+            };
+            let event = AuditEvent {
+                at: entry.at,
+                actor: format!("share:{}", share.name),
+                action: AuditAction::Run,
+                outcome: AuditOutcome::Allowed,
+                summary: entry.command.join(" "),
+                environment: format!("{}/{}", share.name, entry.environment),
+                variables: entry.variables,
+                detail: Some(detail),
+            };
+            // Kept in the bucket if it can't be recorded, to try again.
+            if audit::record(vault, device, event).is_err() {
+                continue;
+            }
+            folded += 1;
+        }
+        let _ = bucket.delete(&key);
+    }
+    folded
 }
 
 /// Live standing shares that hold `secret` and whose snapshot is behind the
