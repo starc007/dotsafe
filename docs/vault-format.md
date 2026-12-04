@@ -164,11 +164,25 @@ share key ──HKDF "dotsafe/v6/share-snapshot" ─▶ snapshot key
 ```
 
 - **AAD:** `"dotsafe/v6/share-snapshot" ‖ vault_id ‖ share_id`, so a snapshot can't be served for another vault or share.
-- **Plaintext:** `{ stamp, expires, lease_until, environments: { <label>: { KEY: value } } }`, padded like records. Values are final: inheritance, linked secrets and references are resolved on the user's device, and `only` is applied. A label is the environment's name, or `project/environment` when two environments in the share have the same name.
+- **Plaintext:** `{ stamp, expires, lease_until, environments: { <label>: { KEY: value } }, logs? }`, padded like records. `logs` (absent from devices that predate it, which machines read as none) holds presigned PUTs for the share's [run log](#run-logs) slots. Values are final: inheritance, linked secrets and references are resolved on the user's device, and `only` is applied. A label is the environment's name, or `project/environment` when two environments in the share have the same name.
 - **`stamp`** is the writer's hybrid logical clock stamp. The machine keeps the newest stamp it has read in its config directory (`shares/<share id>.json`) and refuses an older snapshot. A machine that has seen nothing trusts the first.
 - **`lease_until`** is the push time plus `lease_days`, never later than `expires`. Devices push again once a snapshot is a day old, which renews it. Machines refuse a snapshot past `expires` or `lease_until`.
 
 **The token** given to the machine is `dss_` followed by the Crockford base32 (no dashes) of `version (1 byte, 1) ‖ vault_id ‖ share_id ‖ share key ‖ path (16 bytes) ‖ the bucket's public URL (UTF-8, https://)`. The snapshot URL is the public URL, `/s/`, then the path in hex. dotsafe never writes the token to disk.
+
+### Run logs
+
+A machine with a standing share logs each run, so the user's devices can add it to the vault's audit log. There are 16 log slots, `s/<path>/log/<slot>`, under the snapshot's key so its expiry rule covers them. The snapshot's `logs` are presigned PUTs for them, signed by the device that pushed it for 7 days and renewed with the snapshot, so the machine needs no storage key.
+
+```
+{ "format": "dotsafe-share-log", "version": 1, "sealed": { "nonce": "b64", "ct": "b64" } }
+```
+
+- **Key and AAD:** HKDF of the share key with info `dotsafe/v6/share-log`; AAD `"dotsafe/v6/share-log" ‖ vault_id ‖ share_id ‖ slot (1 byte)`, so an entry can't be moved to another slot or share.
+- **Plaintext:** `{ at, host, client, command, environment, variables, outcome? }`, names only, padded. `outcome` is how the run ended when the machine knows (`dotsafe daemon --share`); `dotsafe run --share` logs before it starts the command.
+- **Writing:** the machine picks a slot whose object is missing (a public GET returns 404) and writes there. With every slot full, the run isn't logged, and the machine says so. A failed log write never stops the run.
+- **Reading:** a device reads each slot with its storage key, adds the entry to the audit log as a run by `share:<name>`, then deletes it. Entries that don't open are deleted too. Devices read the slots on `dotsafe share push` and `dotsafe audit`, and in the app with each background push (on changes, and hourly). Revoking or expiry reads what's left before deleting the share's objects.
+- **Limit:** an entry is only as honest as the machine that wrote it. A machine can skip logging, and anyone with the token can write an entry.
 
 ### Approve mode mailboxes
 
