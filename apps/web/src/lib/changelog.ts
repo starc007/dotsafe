@@ -18,6 +18,22 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.2.0',
+    date: '2026-12-04',
+    title: 'Secrets for CI, servers and cloud agents',
+    summary: 'Give a machine some environments with one token, never your master password or vault key.',
+    changes: [
+      'Shares: CI, a server or a cloud agent reads a sealed snapshot of an environment from a bucket you own. It needs one token, no vault and no license.',
+      'Set up shares in Settings → Access or with `dotsafe share`. Your devices keep them current, and what a revoked share could read goes on the rotation queue.',
+      '`dotsafe daemon --share` serves agents on a cloud machine, with OpenAI and Anthropic keys through the proxy. Add `--unattended` when nobody is there to approve.',
+      'Shares made with `--approve` keep no values in the bucket: each run waits until you allow it in the app with Touch ID, or with `dotsafe share approve`.',
+      'Machines log each run, and your devices add them to the audit log.',
+      '`dotsafe diff` compares two environments, `dotsafe example` writes a .env.example, and `dotsafe check` fails if one is missing. The app compares environments too.',
+      'Push rotated keys to Netlify, Fly.io and AWS Parameter Store.',
+      'Fixes: the approval buttons stay put while Touch ID is up, the loading spinner no longer wobbles, and environment tabs resize after one is deleted.',
+    ],
+  },
+  {
     version: '0.1.3',
     date: '2026-11-05',
     title: 'Cron jobs on servers, and arm64 Linux',
