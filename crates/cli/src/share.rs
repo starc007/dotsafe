@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::Subcommand;
-use dotsafe_core::share::{self, Answer, DEFAULT_LEASE_DAYS, Mailbox, Request, SLOTS, Status};
+use dotsafe_core::share::{self, Answer, DEFAULT_LEASE_DAYS, LOG_SLOTS, LogEntry, Mailbox, Request, SLOTS, Status};
 use dotsafe_core::{Record, Share, ShareBucket, ShareBucketLocation, ShareEnv, ShareMode, ShareToken, Stamp};
 use dotsafe_integrations::approvals::{self, Decision, Waiting};
 use dotsafe_integrations::shares::{self as flow, Action, ShareResult};
@@ -317,10 +317,30 @@ fn push() -> Result<()> {
     if results.is_empty() {
         eprintln!("Every share is up to date.");
     }
+    collect_logs(&ctx);
     if report(&results) > 0 {
         bail!("some shares couldn't be pushed");
     }
     Ok(())
+}
+
+/// Folds what machines logged into the vault's audit log, for `share push`
+/// and `dotsafe audit`. Quiet without a share bucket; problems are printed,
+/// never raised.
+pub fn collect_logs(ctx: &Ctx) {
+    let bucket = match load_config().and_then(|c| Ok(dotsafe_stores::share_bucket(&c)?)) {
+        Ok(Some(bucket)) => bucket,
+        Ok(None) => return,
+        Err(e) => {
+            eprintln!("dotsafe: machines' runs weren't read: {e}");
+            return;
+        }
+    };
+    match flow::collect_logs(&ctx.vault, &bucket, ctx.device_id) {
+        Ok(0) => {}
+        Ok(n) => eprintln!("dotsafe: added {n} {} from machines to the audit log.", if n == 1 { "run" } else { "runs" }),
+        Err(e) => eprintln!("dotsafe: machines' runs weren't read: {e}"),
+    }
 }
 
 fn revoke(name: &str) -> Result<()> {
@@ -480,7 +500,38 @@ pub fn machine_vars(env: Option<&str>, only: Option<&[String]>, command: &[Strin
         }
         vars.retain(|(k, _)| only.contains(k));
     }
+    // Logged before the command starts: `run` replaces itself with it.
+    let entry = LogEntry {
+        at: now_ms(),
+        host: approvals::host_name(),
+        client: "dotsafe run".into(),
+        command: command.to_vec(),
+        environment: name.to_string(),
+        variables: vars.iter().map(|(k, _)| k.clone()).collect(),
+        outcome: None,
+    };
+    log_run(&token, &snapshot.logs, &entry);
     Ok(vars)
+}
+
+/// Logs a run for the user's devices to fold into the vault's audit log:
+/// sealed into a free log slot through a presigned URL from the snapshot.
+/// Best effort: a run never fails because its log couldn't be written.
+pub fn log_run(token: &ShareToken, logs: &[String], entry: &LogEntry) {
+    // A snapshot from a device that predates run logs has no slots.
+    if logs.is_empty() {
+        return;
+    }
+    let fetcher = Fetcher::new();
+    let free = (0..LOG_SLOTS).find(|&slot| matches!(fetcher.get(&token.log_url(slot)), Ok(None)));
+    let Some((slot, url)) = free.and_then(|slot| Some((slot, logs.get(usize::from(slot))?))) else {
+        eprintln!("dotsafe: this run wasn't logged: all {LOG_SLOTS} log slots are full until one of your devices reads them.");
+        return;
+    };
+    let written = token.seal_log(slot, entry).and_then(|sealed| fetcher.put_signed(url, &sealed));
+    if let Err(e) = written {
+        eprintln!("dotsafe: this run wasn't logged for your devices: {e}");
+    }
 }
 
 /// The share token in `DOTSAFE_SHARE`.

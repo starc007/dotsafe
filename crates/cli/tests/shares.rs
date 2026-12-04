@@ -418,3 +418,37 @@ fn approve_shares_are_answered_with_the_master_password() {
     assert!(!out.status.success());
     let _ = root;
 }
+
+#[test]
+fn machines_runs_show_up_in_the_audit_log() {
+    use dotsafe_core::share::{LOG_SLOTS, LogEntry};
+
+    let (_root, m, project, bucket) = setup();
+    let token = stdout(&m.ok(&project, &["share", "create", "ci", "-e", "production"])).trim().to_string();
+    let token = dotsafe_core::ShareToken::parse(&token).unwrap();
+    let key = |url: String| url.trim_start_matches(PUBLIC_URL).trim_start_matches('/').to_string();
+
+    // The snapshot gives the machine an upload URL for each log slot.
+    let snapshot = bucket.objects.lock().unwrap().get(&key(token.snapshot_url())).cloned().unwrap().0;
+    let snapshot = token.open(&snapshot, None, 0).unwrap();
+    assert_eq!(snapshot.logs.len(), usize::from(LOG_SLOTS));
+
+    // A run, as `dotsafe run --share` logs it into slot 1.
+    let entry = LogEntry {
+        at: 1_700_000_000_000,
+        host: "ci-runner".into(),
+        client: "dotsafe run".into(),
+        command: vec!["./deploy.sh".into()],
+        environment: "production".into(),
+        variables: vec!["DATABASE_URL".into(), "STRIPE_KEY".into()],
+        outcome: None,
+    };
+    bucket.objects.lock().unwrap().insert(key(token.log_url(1)), (token.seal_log(1, &entry).unwrap(), String::new()));
+
+    let out = m.ok(&project, &["audit"]);
+    assert!(stderr(&out).contains("added 1 run from machines"), "{}", stderr(&out));
+    assert!(stdout(&out).contains("share:ci\tallowed\t./deploy.sh\tci/production"), "{}", stdout(&out));
+    assert!(!bucket.objects.lock().unwrap().contains_key(&key(token.log_url(1))), "read once, then deleted");
+    let out = m.ok(&project, &["audit"]);
+    assert!(!stderr(&out).contains("added"), "{}", stderr(&out));
+}

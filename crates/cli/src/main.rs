@@ -891,6 +891,8 @@ fn run(cli: Cli) -> Result<ExitCode> {
         }
         Cmd::Audit { limit } => {
             let ctx = Ctx::open()?;
+            // Runs machines with shares logged since a device last read them.
+            share::collect_logs(&ctx);
             let events = dotsafe_core::audit::recent(&ctx.vault, limit)?;
             if events.is_empty() {
                 eprintln!("No agent activity yet.");
