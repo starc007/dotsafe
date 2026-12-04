@@ -6,7 +6,7 @@ use std::path::Path;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use dotsafe_core::share::{self, Answer, MailboxUrls, Request, SLOTS, SlotUrls, Status};
+use dotsafe_core::share::{self, Answer, LOG_SLOTS, LogEntry, MailboxUrls, Request, SLOTS, SlotUrls, Status};
 use dotsafe_core::{
     Environment, Error, FolderStore, KdfParams, Project, Pushed, Record, Secret, Share, ShareEnv, ShareMode, ShareToken,
     Vault,
@@ -144,7 +144,7 @@ fn snapshots_hold_final_values_and_open_with_the_token() {
     let share = standing(&s, vec![whole(&s.production), whole(&s.staging)], now() + 30 * DAY);
     let records = s.vault.list().unwrap();
     let contents = share.contents(&records).unwrap();
-    let sealed = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), now()).unwrap();
+    let sealed = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), now(), Vec::new()).unwrap();
     let text = String::from_utf8(sealed.clone()).unwrap();
     assert!(text.contains("dotsafe-share-snapshot"));
     for value in ["hunter2", "sk_live_1", "db.internal", "DB_URL"] {
@@ -182,7 +182,7 @@ fn tampered_or_moved_snapshots_are_refused() {
     let s = setup();
     let share = standing(&s, vec![whole(&s.production)], now() + DAY);
     let contents = share.contents(&s.vault.list().unwrap()).unwrap();
-    let sealed = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), now()).unwrap();
+    let sealed = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), now(), Vec::new()).unwrap();
     let token = ShareToken::parse(&share.token(s.vault.id(), URL).unwrap()).unwrap();
 
     let mut flipped: Value = serde_json::from_slice(&sealed).unwrap();
@@ -214,9 +214,9 @@ fn older_snapshots_are_refused_once_a_newer_one_was_seen() {
     let contents = share.contents(&s.vault.list().unwrap()).unwrap();
     let token = ShareToken::parse(&share.token(s.vault.id(), URL).unwrap()).unwrap();
     let old_stamp = s.vault.stamp(s.device);
-    let old = share.seal(s.vault.id(), &contents, old_stamp, now()).unwrap();
+    let old = share.seal(s.vault.id(), &contents, old_stamp, now(), Vec::new()).unwrap();
     let new_stamp = s.vault.stamp(s.device);
-    let new = share.seal(s.vault.id(), &contents, new_stamp, now()).unwrap();
+    let new = share.seal(s.vault.id(), &contents, new_stamp, now(), Vec::new()).unwrap();
 
     assert_eq!(token.open(&new, None, now()).unwrap().stamp, new_stamp);
     assert!(token.open(&new, Some(new_stamp), now()).is_ok(), "the same snapshot again is fine");
@@ -232,7 +232,7 @@ fn expiry_and_leases_are_checked() {
     let share = standing(&s, vec![whole(&s.production)], created + 30 * DAY);
     let contents = share.contents(&s.vault.list().unwrap()).unwrap();
     let token = ShareToken::parse(&share.token(s.vault.id(), URL).unwrap()).unwrap();
-    let sealed = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), created).unwrap();
+    let sealed = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), created, Vec::new()).unwrap();
     assert!(token.open(&sealed, None, created + 13 * DAY).is_ok());
     let err = token.open(&sealed, None, created + 14 * DAY).unwrap_err();
     assert!(err.to_string().contains("lease ran out"), "{err}");
@@ -241,7 +241,7 @@ fn expiry_and_leases_are_checked() {
     let short = standing(&s, vec![whole(&s.production)], created + DAY);
     assert_eq!(short.lease_until(created), created + DAY);
     let token = ShareToken::parse(&short.token(s.vault.id(), URL).unwrap()).unwrap();
-    let sealed = short.seal(s.vault.id(), &contents, s.vault.stamp(s.device), created).unwrap();
+    let sealed = short.seal(s.vault.id(), &contents, s.vault.stamp(s.device), created, Vec::new()).unwrap();
     let err = token.open(&sealed, None, created + DAY).unwrap_err();
     assert!(err.to_string().contains("expired"), "{err}");
 }
@@ -335,7 +335,7 @@ fn environments_with_the_same_name_are_labelled_by_project() {
     assert_eq!(share.labels(&records).unwrap(), ["api/production", "web/production", "staging"]);
 
     let contents = share.contents(&records).unwrap();
-    let sealed = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), now()).unwrap();
+    let sealed = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), now(), Vec::new()).unwrap();
     let snapshot = ShareToken::parse(&share.token(s.vault.id(), URL).unwrap()).unwrap().open(&sealed, None, now()).unwrap();
     assert!(snapshot.environment(Some("production")).is_err(), "ambiguous");
     assert_eq!(snapshot.environment(Some("web/production")).unwrap().1["PORT"], "3000");
@@ -459,4 +459,42 @@ fn requests_and_answers_are_bound_to_their_slot_and_request() {
     assert!(matches!(token.open_answer(3, asked.id, &sealed_answer), Err(Error::MessageTampered)), "another slot");
     // A request can't be passed off as an answer, nor a mailbox as a request.
     assert!(token.open_answer(2, asked.id, &sealed).is_err());
+}
+
+#[test]
+fn run_logs_are_sealed_per_slot_and_hold_names_only() {
+    let s = setup();
+    let share = standing(&s, vec![whole(&s.production)], now() + DAY);
+    let token = ShareToken::parse(&share.token(s.vault.id(), URL).unwrap()).unwrap();
+    let contents = share.contents(&s.vault.list().unwrap()).unwrap();
+
+    // The snapshot carries the log slots' upload URLs; older snapshots have none.
+    let urls: Vec<String> = (0..LOG_SLOTS).map(|i| format!("https://up.example/log/{i}")).collect();
+    let sealed = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), now(), urls.clone()).unwrap();
+    assert_eq!(token.open(&sealed, None, now()).unwrap().logs, urls);
+    let bare = share.seal(s.vault.id(), &contents, s.vault.stamp(s.device), now(), Vec::new()).unwrap();
+    assert!(token.open(&bare, None, now()).unwrap().logs.is_empty());
+
+    // Log slots sit under the snapshot's key, so its expiry rule covers them.
+    assert!(share.log_key(3).unwrap().starts_with(&share.prefix().unwrap()));
+    assert_eq!(token.log_url(3), format!("{URL}/{}", share.log_key(3).unwrap()));
+
+    let entry = LogEntry {
+        at: now(),
+        host: "ci-runner".into(),
+        client: "dotsafe run".into(),
+        command: vec!["./deploy.sh".into()],
+        environment: "production".into(),
+        variables: vec!["DB_URL".into(), "STRIPE_KEY".into()],
+        outcome: None,
+    };
+    let log = token.seal_log(3, &entry).unwrap();
+    assert!(!String::from_utf8_lossy(&log).contains("DB_URL"), "sealed");
+    assert_eq!(share.open_log(s.vault.id(), 3, &log).unwrap(), entry);
+    assert!(matches!(share.open_log(s.vault.id(), 4, &log), Err(Error::MessageTampered)), "moved to another slot");
+    let other = standing(&s, vec![whole(&s.production)], now() + DAY);
+    assert!(other.open_log(s.vault.id(), 3, &log).is_err(), "another share's key");
+    // A request from approve mode can't be passed off as a log.
+    let request = token.seal_request(3, &request("production", &["DB_URL"])).unwrap();
+    assert!(share.open_log(s.vault.id(), 3, &request).is_err());
 }

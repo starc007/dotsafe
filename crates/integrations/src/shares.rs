@@ -7,7 +7,9 @@
 //! these flows run the same in the CLI and, later, the app.
 
 use dotsafe_core::audit::{self, AuditAction, AuditEvent, AuditOutcome};
-use dotsafe_core::share::{self, Contents, MAILBOX_URL_SECS, MailboxUrls, RENEW_AFTER_MS, SLOTS, SlotUrls, Status};
+use dotsafe_core::share::{
+    self, Contents, LOG_SLOTS, MAILBOX_URL_SECS, MailboxUrls, RENEW_AFTER_MS, SLOTS, SlotUrls, Status,
+};
 use dotsafe_core::{Pushed, Record, Resolver, Share, ShareBucket, ShareEnv, ShareMode, Vault};
 use uuid::Uuid;
 use zeroize::Zeroizing;
@@ -90,11 +92,17 @@ pub fn create(
     Ok((share, token))
 }
 
-/// Writes a share's object: its snapshot, or its mailbox with upload URLs
-/// signed afresh, so a machine never holds a storage key.
+/// Writes a share's object: its snapshot with upload URLs for its run logs,
+/// or its mailbox with upload URLs for requests. They're signed afresh each
+/// time, so a machine never holds a storage key.
 fn write(vault: &Vault, bucket: &dyn ShareBucket, device: Uuid, share: &Share, contents: &Contents, now: u64) -> Result<()> {
     let sealed = match share.mode {
-        ShareMode::Standing => share.seal(vault.id(), contents, vault.stamp(device), now)?,
+        ShareMode::Standing => {
+            let logs = (0..LOG_SLOTS)
+                .map(|slot| Ok(bucket.presign_put(&share.log_key(slot)?, MAILBOX_URL_SECS)?))
+                .collect::<Result<_>>()?;
+            share.seal(vault.id(), contents, vault.stamp(device), now, logs)?
+        }
         ShareMode::Approve => {
             let slot = |slot: u8| -> Result<SlotUrls> {
                 Ok(SlotUrls {
