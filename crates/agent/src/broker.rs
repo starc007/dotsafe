@@ -994,6 +994,7 @@ mod tests {
             expires: now + 86_400_000,
             lease_until: now + 86_400_000,
             environments,
+            logs: Vec::new(),
         };
         Broker::new(ShareHost { snapshot: Arc::new(snapshot), fresh: AtomicUsize::new(0), events: Mutex::default() })
     }
