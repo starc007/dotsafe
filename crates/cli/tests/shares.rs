@@ -413,9 +413,12 @@ fn approve_shares_are_answered_with_the_master_password() {
     assert_eq!(answer.values["STRIPE_KEY"], "sk_live_1");
     assert!(!bucket.objects.lock().unwrap().contains_key(&key(token.request_url(0))), "the slot is free again");
 
-    // The unlock cache never approves: the master password is asked each time.
-    let out = m.cmd(&project, &["share", "approve", "--list"]).env_remove("DOTSAFE_PASSWORD").output().unwrap();
+    // Approving checks the master password each time. A wrong one, not a
+    // missing one: the prompt for a missing one reads the terminal, and
+    // would wait there when the tests run in one (as in a release).
+    let out = m.cmd(&project, &["share", "approve", "--list"]).env("DOTSAFE_PASSWORD", "not the password").output().unwrap();
     assert!(!out.status.success());
+    assert!(!stdout(&out).contains("ci-runner"), "nothing listed: {}", stdout(&out));
     let _ = root;
 }
 
