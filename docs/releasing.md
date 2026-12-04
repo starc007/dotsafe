@@ -19,10 +19,12 @@ before installing it.
    Put the contents of `~/.tauri/dotsafe.key.pub` in `plugins.updater.pubkey`
    in `tauri.conf.json`. The release script reads the key from
    `~/.tauri/dotsafe.key` (or `DOTSAFE_UPDATER_KEY`) and asks for its password
-   (or reads `DOTSAFE_UPDATER_KEY_PASSWORD`). It ignores any
+   (or reads `DOTSAFE_UPDATER_KEY_PASSWORD`), and checks the password by
+   signing a throwaway file before it builds anything. It ignores any
    `TAURI_SIGNING_PRIVATE_KEY` in your shell, since that's often another app's
    key, and refuses to publish an update signed with a key installs don't
-   expect.
+   expect. Keep the password somewhere safe, such as the `release`
+   environment below: without it, no update can be signed with this key.
 
 2. **Signing and notarization.** A "Developer ID Application" certificate in
    the keychain (the script uses it if it's the only one; otherwise set

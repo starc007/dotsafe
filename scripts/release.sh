@@ -60,6 +60,20 @@ fi
 export TAURI_SIGNING_PRIVATE_KEY="$updater_key"
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$DOTSAFE_UPDATER_KEY_PASSWORD"
 
+# Check the password now by signing a throwaway file, rather than finding out
+# when the app is signed at the end of a long build. The signer reads the
+# password from the environment; the key's path goes as a flag, since it reads
+# TAURI_SIGNING_PRIVATE_KEY as the key itself.
+probe=$(mktemp)
+echo probe > "$probe"
+if ! signed=$(env -u TAURI_SIGNING_PRIVATE_KEY bun run --cwd apps/desktop tauri signer sign \
+  --private-key-path "$updater_key" "$probe" 2>&1 </dev/null); then
+  rm -f "$probe" "$probe.sig"
+  echo "$signed" | tail -3 >&2
+  fail "couldn't sign with $updater_key; is DOTSAFE_UPDATER_KEY_PASSWORD (or the password you typed) right?"
+fi
+rm -f "$probe" "$probe.sig"
+
 if [[ -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
   identities=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | sort -u)
   count=$(printf '%s' "$identities" | grep -c . || true)
