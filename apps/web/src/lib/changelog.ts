@@ -18,6 +18,16 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.2.1',
+    date: '2026-12-12',
+    title: 'Fixes for bucket vaults and updates',
+    changes: [
+      'Creating a recovery key, changing your password and adding devices no longer fail with "dotsafe is syncing" while a bucket vault syncs.',
+      'Removing a device waits for background sync to finish instead of failing.',
+      'The sidebar shows "Update available" after every unlock, not only when the app was unlocked during the update check.',
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-04',
     title: 'Secrets for CI, servers and cloud agents',
