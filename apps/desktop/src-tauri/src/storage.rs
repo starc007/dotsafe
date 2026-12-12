@@ -65,7 +65,7 @@ pub async fn create_webdav_vault(state: State<'_, AppState>, webdav: WebDavInput
         .run(move |s| {
             let (location, webdav_password, remote) = webdav.parse()?;
             let store = CachedStore::open(remote, config::cache_dir_for(&location.id())?)?;
-            let mut vault = Vault::create(store, &password, KdfParams::default())?;
+            let vault = Vault::create(store, &password, KdfParams::default())?;
             let recovery = vault.reset_recovery_key()?.to_display_string();
             dotsafe_stores::save_webdav_password(&location, &webdav_password)?;
             let config = Config::for_webdav(location)?;

@@ -977,7 +977,7 @@ fn init(path: Option<PathBuf>) -> Result<()> {
     }
 
     let password = new_password()?;
-    let mut vault = Vault::create(FolderStore::new(&path), &password, KdfParams::default())?;
+    let vault = Vault::create(FolderStore::new(&path), &password, KdfParams::default())?;
     let recovery = vault.reset_recovery_key()?;
     Config::for_vault(path.clone()).save()?;
 
@@ -1015,7 +1015,7 @@ fn init_s3(s3: S3Location) -> Result<()> {
     }
 
     let password = new_password()?;
-    let mut vault = Vault::create(store, &password, KdfParams::default())?;
+    let vault = Vault::create(store, &password, KdfParams::default())?;
     let recovery = vault.reset_recovery_key()?;
     save_key()?;
     config.save()?;
@@ -1109,7 +1109,7 @@ fn init_webdav(webdav: dotsafe_core::WebDavLocation) -> Result<()> {
         return Ok(());
     }
     let master = new_password()?;
-    let mut vault = Vault::create(store, &master, KdfParams::default())?;
+    let vault = Vault::create(store, &master, KdfParams::default())?;
     let recovery = vault.reset_recovery_key()?;
     save_password()?;
     config.save()?;
