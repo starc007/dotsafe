@@ -106,7 +106,7 @@ pub async fn create_vault(state: State<'_, AppState>, path: String, password: St
     check_new_password(&password).map_err(CmdError::other)?;
     state
         .run(move |s| {
-            let mut vault = Vault::create(FolderStore::new(&path), &password, KdfParams::default())?;
+            let vault = Vault::create(FolderStore::new(&path), &password, KdfParams::default())?;
             let recovery = vault.reset_recovery_key()?.to_display_string();
             let config = Config::for_vault(path);
             config.save()?;
@@ -177,7 +177,7 @@ pub async fn create_bucket_vault(
     state
         .run(move |s| {
             let store = CachedStore::open(S3Store::new(&location, &credentials)?, config::cache_dir(&location)?)?;
-            let mut vault = Vault::create(store, &password, KdfParams::default())?;
+            let vault = Vault::create(store, &password, KdfParams::default())?;
             let recovery = vault.reset_recovery_key()?.to_display_string();
             dotsafe_stores::save_credentials(&location, &credentials)?;
             let config = Config::for_s3(location)?;
@@ -302,7 +302,7 @@ pub async fn change_password(
             if !s.must_change_password {
                 verify_password(s, current.as_deref().map(String::as_str))?;
             }
-            s.vault_mut()?.change_password(&new_password, KdfParams::default())?;
+            s.vault()?.change_password(&new_password, KdfParams::default())?;
             s.must_change_password = false;
             Ok(())
         })
@@ -317,7 +317,7 @@ pub async fn reset_recovery_key(state: State<'_, AppState>, password: String) ->
     state
         .run(move |s| {
             verify_password(s, Some(&password))?;
-            Ok(s.vault_mut()?.reset_recovery_key()?.to_display_string())
+            Ok(s.vault()?.reset_recovery_key()?.to_display_string())
         })
         .await
 }

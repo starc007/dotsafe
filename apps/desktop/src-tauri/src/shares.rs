@@ -410,7 +410,7 @@ pub fn spawn_pusher(state: AppState, app: AppHandle) {
         let mut last: Option<Instant> = None;
         loop {
             std::thread::sleep(CHECK);
-            let unlocked = state.0.lock().ok().and_then(|s| Some((s.vault.clone()?, s.config.clone()?)));
+            let unlocked = state.0.lock().ok().and_then(|s| Some((s.shared_vault()?, s.config.clone()?)));
             let Some((vault, config)) = unlocked.filter(|(_, c)| c.share_bucket.is_some()) else {
                 watch = FolderWatch::default();
                 last = None;

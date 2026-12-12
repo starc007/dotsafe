@@ -124,7 +124,15 @@ struct Group<T> {
 /// An unlocked vault. Holds the vault key in memory until dropped.
 pub struct Vault {
     store: Box<dyn Store>,
-    header: VaultHeader,
+    /// Fixed for the vault's life, so reads don't need the header lock.
+    id: Uuid,
+    /// Behind a lock so key slots (password, recovery key, devices) can
+    /// change while other threads use the vault, as background sync does.
+    /// Only a re-key needs the vault to itself.
+    header: Mutex<VaultHeader>,
+    /// Held for a whole header write, so two in one process never race on
+    /// a store whose conditional put isn't atomic.
+    header_write: Mutex<()>,
     vault_key: SecretKey,
     records_key: SecretKey,
     /// The records key of the epoch before, while a re-key is re-sealing.
@@ -159,8 +167,9 @@ impl Vault {
         }
         let vault_key = SecretKey::generate()?;
         let header = VaultHeader::new(&vault_key, password.as_bytes(), params)?;
+        let bytes = serde_json::to_vec_pretty(&header)?;
         let vault = Vault::open(store, header, vault_key);
-        match vault.store.put(HEADER_KEY, &serde_json::to_vec_pretty(&vault.header)?, Cond::IfAbsent)? {
+        match vault.store.put(HEADER_KEY, &bytes, Cond::IfAbsent)? {
             Put::Written(_) => Ok(vault),
             Put::Conflict => Err(Error::AlreadyExists(vault.location())),
         }
@@ -207,7 +216,7 @@ impl Vault {
     ) -> Result<(Vault, DeviceKey)> {
         let store: Box<dyn Store> = Box::new(store);
         let (header, (vault_key, slot)) = read_unlocking(&*store, |h| h.unlock_with_enrollment(code, now_ms()))?;
-        let mut vault = Vault::unlocked(store, header, vault_key)?;
+        let vault = Vault::unlocked(store, header, vault_key)?;
         let key = vault.update_header(|header, key| {
             header.remove_slot(key, slot)?;
             header.set_device(key, device_id, name, now_ms())
@@ -243,7 +252,9 @@ impl Vault {
         });
         Vault {
             store,
-            header,
+            id: header.vault_id,
+            header: Mutex::new(header),
+            header_write: Mutex::default(),
             vault_key,
             records_key,
             previous,
@@ -260,10 +271,12 @@ impl Vault {
     fn unlocked(store: Box<dyn Store>, header: VaultHeader, vault_key: SecretKey) -> Result<Vault> {
         let mut vault = Vault::open(store, header, vault_key);
         vault.merge_header_copies()?;
-        if vault.header.version < HEADER_VERSION {
+        let version = lock(&vault.header).version;
+        if version < HEADER_VERSION {
             vault.upgrade()?;
         }
-        if !vault.header.previous_keys.is_empty() {
+        let rekeying = !lock(&vault.header).previous_keys.is_empty();
+        if rekeying {
             vault.finish_rekey()?;
         }
         Ok(vault)
@@ -272,7 +285,8 @@ impl Vault {
     /// Upgrades an older vault in place. v1 records are re-sealed first and
     /// the header goes last, so an interrupted upgrade just runs again.
     fn upgrade(&mut self) -> Result<()> {
-        if self.header.version == 1 {
+        let version = lock(&self.header).version;
+        if version == 1 {
             for record in self.list()? {
                 self.put(record)?;
             }
@@ -283,9 +297,10 @@ impl Vault {
     /// Merges sync-conflict copies of `vault.json` into it and deletes them.
     /// Copies that don't verify with this vault's key are left alone, except
     /// ones from an earlier epoch, which a re-key made obsolete.
-    fn merge_header_copies(&mut self) -> Result<()> {
+    fn merge_header_copies(&self) -> Result<()> {
         // Only write when there's something to merge or clean up.
-        if self.mergeable_copies(&self.header)?.1.is_empty() {
+        let header = lock(&self.header).clone();
+        if self.mergeable_copies(&header)?.1.is_empty() {
             return Ok(());
         }
         // `update_header` folds the copies in on every write.
@@ -320,7 +335,7 @@ impl Vault {
     }
 
     pub fn id(&self) -> Uuid {
-        self.header.vault_id
+        self.id
     }
 
     /// Where the vault is stored, for messages.
@@ -374,7 +389,9 @@ impl Vault {
     /// Checks `password` against this vault's password slot without touching
     /// storage. For confirming the password before sensitive changes.
     pub fn check_password(&self, password: &str) -> Result<()> {
-        let key = self.header.unlock_with_password(password.as_bytes())?;
+        // A copy, so Argon2 doesn't hold up readers of the header.
+        let header = lock(&self.header).clone();
+        let key = header.unlock_with_password(password.as_bytes())?;
         if key.as_bytes() == self.vault_key.as_bytes() { Ok(()) } else { Err(Error::InvalidCredentials) }
     }
 
@@ -395,37 +412,37 @@ impl Vault {
     }
 
     /// Replaces the password. Records are untouched; only the key slot changes.
-    pub fn change_password(&mut self, new_password: &str, params: KdfParams) -> Result<()> {
+    pub fn change_password(&self, new_password: &str, params: KdfParams) -> Result<()> {
         self.update_header(|header, key| header.set_password(key, new_password.as_bytes(), params))
     }
 
     /// Creates a recovery key, replacing any previous one. Show it to the user
     /// once; it can't be retrieved later.
-    pub fn reset_recovery_key(&mut self) -> Result<RecoveryKey> {
+    pub fn reset_recovery_key(&self) -> Result<RecoveryKey> {
         self.update_header(|header, key| header.set_recovery(key))
     }
 
     /// Enrolled devices.
     pub fn devices(&self) -> Vec<DeviceInfo> {
-        self.header.devices()
+        lock(&self.header).devices()
     }
 
     /// Lets this device unlock with its own key (behind Touch ID), replacing
     /// any slot it had. Keep the returned key in the device's keychain only.
-    pub fn enroll_device(&mut self, device_id: Uuid, name: &str) -> Result<DeviceKey> {
+    pub fn enroll_device(&self, device_id: Uuid, name: &str) -> Result<DeviceKey> {
         self.update_header(|header, key| header.set_device(key, device_id, name, now_ms()))
     }
 
     /// Removes a device's slot without re-keying: for turning off Touch ID
     /// unlock on this device. To shut out a lost device, use
     /// [`Vault::revoke_device`]. Returns whether it had a slot.
-    pub fn forget_device(&mut self, device_id: Uuid) -> Result<bool> {
+    pub fn forget_device(&self, device_id: Uuid) -> Result<bool> {
         self.update_header(|header, key| header.remove_device(key, device_id))
     }
 
     /// A one-time code another device can use, for ten minutes, to join
     /// without the password.
-    pub fn create_enrollment_code(&mut self) -> Result<EnrollmentCode> {
+    pub fn create_enrollment_code(&self) -> Result<EnrollmentCode> {
         self.update_header(|header, key| header.add_enrollment(key, now_ms()))
     }
 
@@ -481,12 +498,13 @@ impl Vault {
     /// else changed it meanwhile; otherwise re-reads and applies it again, so
     /// two devices changing the header at once both keep their change. (On
     /// synced folders the check can't be atomic; see docs/vault-format.md.)
-    fn update_header<T>(&mut self, mut change: impl FnMut(&mut VaultHeader, &SecretKey) -> Result<T>) -> Result<T> {
+    fn update_header<T>(&self, mut change: impl FnMut(&mut VaultHeader, &SecretKey) -> Result<T>) -> Result<T> {
+        let _writing = lock(&self.header_write);
         for _ in 0..MAX_ATTEMPTS {
             let object = self.store.get(HEADER_KEY)?.ok_or_else(|| Error::NotFound(self.location()))?;
             let mut header: VaultHeader = serde_json::from_slice(&object.bytes)?;
             header.check_version()?;
-            if header.vault_id != self.header.vault_id {
+            if header.vault_id != self.id {
                 return Err(Error::Format("the vault at this location was replaced".into()));
             }
             // Another device may have re-keyed: then our key no longer fits.
@@ -501,14 +519,14 @@ impl Vault {
             let out = change(&mut header, &self.vault_key)?;
             let bytes = serde_json::to_vec_pretty(&header)?;
             if let Put::Written(_) = self.store.put(HEADER_KEY, &bytes, Cond::IfMatch(object.etag))? {
-                self.header = header;
+                *lock(&self.header) = header;
                 for key in &done {
                     let _ = self.store.delete(key);
                 }
                 return Ok(out);
             }
         }
-        Err(Error::Busy(self.header.vault_id))
+        Err(Error::Busy(self.id))
     }
 
     /// Reads one record, merging any sync-conflict copies of it.
@@ -622,7 +640,7 @@ impl Vault {
         let epoch = file.epoch.max(1);
         let records_key = self.records_key_for(epoch).ok_or(Error::UnknownEpoch(id))?;
         let aad = match file.version {
-            1 => [RECORD_AAD_V1, self.header.vault_id.as_bytes(), id.as_bytes()].concat(),
+            1 => [RECORD_AAD_V1, self.id.as_bytes(), id.as_bytes()].concat(),
             2..=RECORD_VERSION_MAX => self.record_aad(file.version, epoch, id),
             version => return Err(Error::UnsupportedVersion { kind: "record", version }),
         };
@@ -732,7 +750,7 @@ impl Vault {
 
     /// v1 headers have no epoch; their records are moved into epoch 1.
     fn epoch(&self) -> u32 {
-        self.header.current_epoch()
+        lock(&self.header).current_epoch()
     }
 
     /// The records key for `epoch`: the current one, or the previous one
@@ -755,11 +773,11 @@ impl Vault {
             6 => RECORD_AAD_V6,
             _ => RECORD_AAD,
         };
-        [label, self.header.vault_id.as_bytes(), &epoch.to_be_bytes(), id.as_bytes()].concat()
+        [label, self.id.as_bytes(), &epoch.to_be_bytes(), id.as_bytes()].concat()
     }
 
     fn head_aad(&self) -> Vec<u8> {
-        [HEAD_AAD, self.header.vault_id.as_bytes()].concat()
+        [HEAD_AAD, self.id.as_bytes()].concat()
     }
 }
 

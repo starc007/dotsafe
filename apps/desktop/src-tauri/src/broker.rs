@@ -176,7 +176,7 @@ pub fn spawn_share_watcher(state: AppState, approvals: Approvals, app: AppHandle
         let asking: Arc<Mutex<HashSet<Uuid>>> = Arc::default();
         loop {
             std::thread::sleep(DOORBELL_CHECK);
-            let unlocked = state.0.lock().ok().and_then(|s| Some((s.vault.clone()?, s.config.clone()?)));
+            let unlocked = state.0.lock().ok().and_then(|s| Some((s.shared_vault()?, s.config.clone()?)));
             let Some((vault, config)) = unlocked.filter(|(_, c)| c.share_bucket.is_some()) else {
                 rung.clear();
                 continue;

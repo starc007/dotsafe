@@ -40,7 +40,7 @@ pub fn spawn_reminders(state: AppState, app: AppHandle) {
         let mut last_lease: Option<(u64, usize)> = None;
         loop {
             // The shared vault, used off the session lock.
-            let vault = state.0.lock().ok().and_then(|s| s.vault.clone());
+            let vault = state.0.lock().ok().and_then(|s| s.shared_vault());
             if let Some(vault) = vault
                 && let Ok(records) = vault.list()
             {

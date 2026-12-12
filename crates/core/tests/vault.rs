@@ -68,7 +68,7 @@ fn creating_over_existing_vault_fails() {
 #[test]
 fn change_password_keeps_data() {
     let dir = tempfile::tempdir().unwrap();
-    let mut vault = Vault::create(FolderStore::new(dir.path()), "old", FAST).unwrap();
+    let vault = Vault::create(FolderStore::new(dir.path()), "old", FAST).unwrap();
     let env = env_with(Uuid::new_v4(), &[("A", "1")], 1);
     vault.put(Record::Environment(env.clone())).unwrap();
     vault.change_password("new", FAST).unwrap();
@@ -81,7 +81,7 @@ fn change_password_keeps_data() {
 #[test]
 fn recovery_key_unlocks_and_survives_formatting() {
     let dir = tempfile::tempdir().unwrap();
-    let mut vault = Vault::create(FolderStore::new(dir.path()), "pw", FAST).unwrap();
+    let vault = Vault::create(FolderStore::new(dir.path()), "pw", FAST).unwrap();
     let shown = vault.reset_recovery_key().unwrap().to_display_string();
     assert_eq!(shown.len(), 52 + 12, "13 groups of 4 with dashes");
 
@@ -91,10 +91,45 @@ fn recovery_key_unlocks_and_survives_formatting() {
     assert_eq!(vault.id(), Vault::unlock(FolderStore::new(dir.path()), "pw").unwrap().id());
 }
 
+/// Key slots change through a shared vault while another thread is reading
+/// it, as background sync does in the app.
+#[test]
+fn key_slots_change_while_the_vault_is_shared() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = std::sync::Arc::new(Vault::create(FolderStore::new(dir.path()), "pw", FAST).unwrap());
+    let p = Project::new("api", stamp(1));
+    vault.put(Record::Project(p.clone())).unwrap();
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let reader = {
+        let (vault, done) = (vault.clone(), done.clone());
+        std::thread::spawn(move || {
+            while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                assert_eq!(vault.list().unwrap().len(), 1);
+            }
+        })
+    };
+
+    let recovery = vault.reset_recovery_key().unwrap();
+    vault.change_password("new", FAST).unwrap();
+    let device = Uuid::new_v4();
+    let key = vault.enroll_device(device, "Mac").unwrap();
+    done.store(true, std::sync::atomic::Ordering::Relaxed);
+    reader.join().unwrap();
+
+    assert_eq!(vault.devices().len(), 1);
+    for unlocked in [
+        Vault::unlock(FolderStore::new(dir.path()), "new").unwrap(),
+        Vault::unlock_with_recovery(FolderStore::new(dir.path()), &recovery).unwrap(),
+        Vault::unlock_with_device(FolderStore::new(dir.path()), device, &key).unwrap(),
+    ] {
+        assert!(unlocked.get(p.id).unwrap().is_some());
+    }
+}
+
 #[test]
 fn resetting_recovery_key_revokes_the_old_one() {
     let dir = tempfile::tempdir().unwrap();
-    let mut vault = Vault::create(FolderStore::new(dir.path()), "pw", FAST).unwrap();
+    let vault = Vault::create(FolderStore::new(dir.path()), "pw", FAST).unwrap();
     let old = vault.reset_recovery_key().unwrap();
     vault.reset_recovery_key().unwrap();
     assert!(matches!(Vault::unlock_with_recovery(FolderStore::new(dir.path()), &old), Err(Error::InvalidCredentials)));
