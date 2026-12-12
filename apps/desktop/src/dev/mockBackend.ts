@@ -24,7 +24,8 @@ let lastSyncedAt: number | null = Date.now() - 3 * 60_000;
 // `?syncoffline` makes the bucket unreachable (use with `?bucket`).
 const syncOffline = new URLSearchParams(location.search).has("syncoffline");
 const OFFLINE_SYNC = "Offline. Changes are saved on this Mac and sync when you're back.";
-// `?update` acts as if a newer version was released.
+// `?update` acts as if a newer version was released and the background
+// check found it before unlocking.
 const mockUpdate = new URLSearchParams(location.search).has("update");
 const MOCK_UPDATE = {
   version: "0.2.0",
@@ -616,7 +617,6 @@ export function installMockBackend() {
           mustChangePassword = false;
           if (new URLSearchParams(location.search).has("agent")) setTimeout(fakeAgentRequest, 1500);
           if (new URLSearchParams(location.search).has("machine")) setTimeout(fakeMachineRequest, 1500);
-          if (mockUpdate) setTimeout(() => emit("update-available", MOCK_UPDATE), 1500);
           return null;
         case "answer_agent_request": {
           if ((raw as { lifetime: string | null }).lifetime && agentApprovalAuth) await delay(700);
@@ -1189,6 +1189,9 @@ export function installMockBackend() {
         }
         case "check_for_update":
           await delay(500);
+          return mockUpdate ? MOCK_UPDATE : null;
+        // As if the background check found it while the app was locked.
+        case "pending_update":
           return mockUpdate ? MOCK_UPDATE : null;
         case "install_update": {
           // Pretend to download 8 MB, then "restart".

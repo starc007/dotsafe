@@ -82,6 +82,7 @@ pub fn run() {
             storage::back_up_now,
             storage::move_vault_to_folder,
             updates::check_for_update,
+            updates::pending_update,
             updates::install_update,
             commands::sync_now,
             commands::unlock,

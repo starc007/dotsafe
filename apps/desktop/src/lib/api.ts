@@ -438,6 +438,8 @@ export const api = {
   syncNow: () => call<SyncView>("sync_now"),
   /** `null` when this is the latest version. */
   checkForUpdate: () => call<UpdateView | null>("check_for_update"),
+  /** What the last check found, without checking again. */
+  pendingUpdate: () => call<UpdateView | null>("pending_update"),
   /** Downloads, installs and restarts the app; emits `update-progress`. */
   installUpdate: () => call<void>("install_update"),
   webdavHasVault: (webdav: WebDavInput) => call<boolean>("webdav_has_vault", { webdav }),
