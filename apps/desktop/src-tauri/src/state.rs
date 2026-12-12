@@ -17,6 +17,9 @@ use zeroize::Zeroizing;
 /// Lock the vault after this long without any command from the UI.
 /// Clear a copied secret from the clipboard after this long.
 pub const CLIPBOARD_CLEAR: Duration = Duration::from_secs(30);
+/// How long a re-key waits for background jobs to finish with the vault:
+/// longer than a sync with a few slow requests to the bucket.
+const EXCLUSIVE_WAIT: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Default)]
 pub struct AppState(pub Arc<Mutex<Session>>);
@@ -44,6 +47,9 @@ pub struct Session {
     /// The token of the share just created, until it's copied and its
     /// dialog closes. Shown once, never saved.
     pub share_token: Option<Zeroizing<String>>,
+    /// Set while a re-key waits for the vault to itself: background jobs
+    /// stop taking it ([`Session::shared_vault`]).
+    pub rekeying: bool,
 }
 
 impl Default for Session {
@@ -59,6 +65,7 @@ impl Default for Session {
             agent_grants: Grants::default(),
             enrollment_code: None,
             share_token: None,
+            rekeying: false,
         }
     }
 }
@@ -133,12 +140,18 @@ impl Session {
         self.vault.as_deref().ok_or(CmdError { kind: ErrorKind::Locked, message: "The vault is locked.".into() })
     }
 
-    /// The vault, for changes that need it to themselves (password, recovery
-    /// key). Fails briefly while a background sync is using it.
+    /// The vault to itself, for a re-key. Only inside
+    /// [`AppState::run_exclusive`], which waits until nothing else holds it.
     pub fn vault_mut(&mut self) -> CmdResult<&mut Vault> {
         let vault =
             self.vault.as_mut().ok_or(CmdError { kind: ErrorKind::Locked, message: "The vault is locked.".into() })?;
-        Arc::get_mut(vault).ok_or_else(|| CmdError::other("dotsafe is syncing. Try again in a moment."))
+        Arc::get_mut(vault).ok_or_else(|| CmdError::other("dotsafe is busy. Try again in a moment."))
+    }
+
+    /// The vault for a background job to use off the session lock, or none
+    /// while locked or while a re-key waits for it.
+    pub fn shared_vault(&self) -> Option<Arc<Vault>> {
+        if self.rekeying { None } else { self.vault.clone() }
     }
 
     pub fn config(&self) -> CmdResult<&Config> {
@@ -177,6 +190,44 @@ impl AppState {
             let mut session = inner.lock().map_err(|_| CmdError::other("Internal error."))?;
             session.last_activity = Instant::now();
             f(&mut session)
+        })
+        .await
+        .map_err(|e| CmdError::other(e.to_string()))?
+    }
+
+    /// Like [`AppState::run`], with the vault to itself (`Session::vault_mut`),
+    /// for a re-key. Background jobs stop taking the vault, and this waits
+    /// for any that are mid-way, without holding the session lock, since
+    /// they take it to report back.
+    pub async fn run_exclusive<T, F>(&self, f: F) -> CmdResult<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(&mut Session) -> CmdResult<T> + Send + 'static,
+    {
+        let inner = self.0.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let session = || inner.lock().map_err(|_| CmdError::other("Internal error."));
+            session()?.rekeying = true;
+            let deadline = Instant::now() + EXCLUSIVE_WAIT;
+            let result = (|| {
+                loop {
+                    let mut s = session()?;
+                    s.vault()?; // fails with `locked`
+                    if s.vault.as_mut().is_some_and(|v| Arc::get_mut(v).is_some()) {
+                        s.last_activity = Instant::now();
+                        return f(&mut s);
+                    }
+                    if Instant::now() >= deadline {
+                        return Err(CmdError::other("dotsafe is still syncing. Try again in a moment."));
+                    }
+                    drop(s);
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            })();
+            if let Ok(mut s) = session() {
+                s.rekeying = false;
+            }
+            result
         })
         .await
         .map_err(|e| CmdError::other(e.to_string()))?

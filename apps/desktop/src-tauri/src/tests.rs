@@ -539,7 +539,7 @@ fn shared_secrets_rotate_everywhere_they_are_linked() {
 #[test]
 fn recovery_key_unlock_requires_a_new_password() {
     let dir = tempfile::tempdir().unwrap();
-    let mut vault = Vault::create(FolderStore::new(dir.path()), PASSWORD, FAST).unwrap();
+    let vault = Vault::create(FolderStore::new(dir.path()), PASSWORD, FAST).unwrap();
     let recovery = vault.reset_recovery_key().unwrap().to_display_string();
     drop(vault);
     let desktop = Desktop::new();
@@ -566,7 +566,7 @@ fn recovery_key_unlock_requires_a_new_password() {
 #[test]
 fn a_new_recovery_key_needs_the_password_and_replaces_the_old_one() {
     let dir = tempfile::tempdir().unwrap();
-    let mut vault = Vault::create(FolderStore::new(dir.path()), PASSWORD, FAST).unwrap();
+    let vault = Vault::create(FolderStore::new(dir.path()), PASSWORD, FAST).unwrap();
     let old = vault.reset_recovery_key().unwrap().to_display_string();
     drop(vault);
     let desktop = Desktop::new();
@@ -578,6 +578,24 @@ fn a_new_recovery_key_needs_the_password_and_replaces_the_old_one() {
     desktop.ok("lock", json!({}));
     assert_eq!(desktop.err("unlock_with_recovery", json!({ "recoveryKey": old }))["kind"], "invalid_password");
     desktop.ok("unlock_with_recovery", json!({ "recoveryKey": new }));
+}
+
+/// Background sync and the share jobs hold the vault off the session lock;
+/// key slot changes must still work then.
+#[test]
+fn key_slots_change_while_a_background_job_holds_the_vault() {
+    let dir = tempfile::tempdir().unwrap();
+    let desktop = Desktop::with_vault(dir.path());
+    let held = desktop.state.0.lock().unwrap().shared_vault().unwrap();
+
+    let recovery = desktop.ok("reset_recovery_key", json!({ "password": PASSWORD }));
+    desktop.ok("change_password", json!({ "currentPassword": PASSWORD, "newPassword": "a brand new password" }));
+    drop(held);
+
+    desktop.ok("lock", json!({}));
+    desktop.ok("unlock", json!({ "password": "a brand new password" }));
+    desktop.ok("lock", json!({}));
+    desktop.ok("unlock_with_recovery", json!({ "recoveryKey": recovery }));
 }
 
 #[test]

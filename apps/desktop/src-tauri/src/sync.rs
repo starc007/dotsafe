@@ -95,8 +95,8 @@ pub fn spawn_watcher(state: AppState, app: AppHandle) {
 /// The app's own writes count too, which only reloads lists that are already
 /// up to date.
 ///
-/// It remembers the vault by id, never by holding it: changes like adding a
-/// device need the only reference (`Session::vault_mut`).
+/// It remembers the vault by id, never by holding it: a re-key needs the
+/// only reference (`Session::vault_mut`).
 #[derive(Default)]
 pub struct FolderWatch {
     last: Option<(Uuid, Vec<ObjectMeta>)>,
@@ -119,7 +119,7 @@ fn shared_vault(state: &AppState) -> Option<Arc<Vault>> {
     if !session.config.as_ref()?.is_remote() {
         return None;
     }
-    session.vault.clone()
+    session.shared_vault()
 }
 
 fn folder_vault(state: &AppState) -> Option<Arc<Vault>> {
@@ -127,7 +127,7 @@ fn folder_vault(state: &AppState) -> Option<Arc<Vault>> {
     if session.config.as_ref()?.is_remote() {
         return None;
     }
-    session.vault.clone()
+    session.shared_vault()
 }
 
 fn now_ms() -> u64 {

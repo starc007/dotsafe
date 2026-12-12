@@ -27,7 +27,7 @@ fn record_epoch(dir: &Path, id: Uuid) -> Value {
 /// A vault with a project and an environment, and its recovery key.
 fn setup() -> (tempfile::TempDir, Vault, RecoveryKey, Environment) {
     let dir = tempfile::tempdir().unwrap();
-    let mut vault = Vault::create(store(dir.path()), "pw-original", FAST).unwrap();
+    let vault = Vault::create(store(dir.path()), "pw-original", FAST).unwrap();
     let recovery = vault.reset_recovery_key().unwrap();
     let device = Uuid::new_v4();
     let project = Project::new("api", vault.stamp(device));
@@ -40,7 +40,7 @@ fn setup() -> (tempfile::TempDir, Vault, RecoveryKey, Environment) {
 
 #[test]
 fn enrolled_devices_unlock_with_their_own_key() {
-    let (dir, mut vault, _, env) = setup();
+    let (dir, vault, _, env) = setup();
     let mac = Uuid::new_v4();
     let key = vault.enroll_device(mac, "Studio Mac").unwrap();
 
@@ -65,7 +65,7 @@ fn enrolled_devices_unlock_with_their_own_key() {
 
 #[test]
 fn enrollment_codes_add_a_device_once() {
-    let (dir, mut vault, _, env) = setup();
+    let (dir, vault, _, env) = setup();
     let code = vault.create_enrollment_code().unwrap();
     let typed = EnrollmentCode::parse(&code.to_display_string().to_lowercase()).unwrap();
 
@@ -120,15 +120,14 @@ fn revoking_a_device_re_keys_the_vault() {
     assert_eq!(reader.unreadable_records(), [planted.id]);
 
     // Enrolling again refreshes this Mac.
-    let mut fresh = fresh;
     let new_key = fresh.enroll_device(this_mac, "This Mac").unwrap();
     assert!(Vault::unlock_with_device(store(dir.path()), this_mac, &new_key).is_ok());
 }
 
 #[test]
 fn concurrent_header_changes_both_survive() {
-    let (dir, mut a, _, _) = setup();
-    let mut b = Vault::unlock(store(dir.path()), "pw-original").unwrap();
+    let (dir, a, _, _) = setup();
+    let b =Vault::unlock(store(dir.path()), "pw-original").unwrap();
 
     a.change_password("pw-from-a", FAST).unwrap();
     // B's copy of the header is out of date; its change is applied to the newest one.
@@ -142,7 +141,7 @@ fn concurrent_header_changes_both_survive() {
 #[test]
 fn a_re_key_elsewhere_makes_old_handles_stop_writing_the_header() {
     let (dir, mut a, _, _) = setup();
-    let mut b = Vault::unlock(store(dir.path()), "pw-original").unwrap();
+    let b = Vault::unlock(store(dir.path()), "pw-original").unwrap();
     let laptop = Uuid::new_v4();
     a.enroll_device(laptop, "Laptop").unwrap();
     a.revoke_device(laptop, "pw-original", FAST).unwrap();

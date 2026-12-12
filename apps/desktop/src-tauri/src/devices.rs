@@ -85,7 +85,7 @@ pub fn after_password_unlock(s: &mut Session) -> CmdResult<()> {
     if config.device_unlock {
         let device_id = config.device_id;
         let current = s.vault()?.devices().iter().any(|d| d.device_id == device_id && !d.stale);
-        if !current && let Ok(key) = s.vault_mut()?.enroll_device(device_id, &device_name()) {
+        if !current && let Ok(key) = s.vault()?.enroll_device(device_id, &device_name()) {
             let _ = save_key(device_id, &key);
         }
     }
@@ -148,11 +148,11 @@ pub async fn set_touch_id_unlock(state: State<'_, AppState>, enabled: bool) -> C
             let mut config = s.config()?.clone();
             let device_id = config.device_id;
             if enabled {
-                let key = s.vault_mut()?.enroll_device(device_id, &device_name())?;
+                let key = s.vault()?.enroll_device(device_id, &device_name())?;
                 save_key(device_id, &key)?;
                 config.last_password_unlock.get_or_insert(now_ms());
             } else {
-                s.vault_mut()?.forget_device(device_id)?;
+                s.vault()?.forget_device(device_id)?;
                 delete_key(device_id);
             }
             config.device_unlock = enabled;
@@ -220,7 +220,7 @@ pub struct EnrollmentView {
 pub async fn create_enrollment_code(state: State<'_, AppState>) -> CmdResult<EnrollmentView> {
     state
         .run(|s| {
-            let code = s.vault_mut()?.create_enrollment_code()?.to_display_string();
+            let code = s.vault()?.create_enrollment_code()?.to_display_string();
             s.enrollment_code = Some(Zeroizing::new(code.clone()));
             Ok(EnrollmentView { code, expires_at: now_ms() + dotsafe_core::header::ENROLLMENT_TTL_MS })
         })
@@ -246,7 +246,7 @@ pub async fn copy_enrollment_code<R: Runtime>(app: AppHandle<R>, state: State<'_
 pub async fn revoke_device(state: State<'_, AppState>, device_id: Uuid, password: String) -> CmdResult<String> {
     let password = Zeroizing::new(password);
     state
-        .run(move |s| {
+        .run_exclusive(move |s| {
             let own = s.config()?.device_id;
             if device_id == own {
                 return Err(CmdError::other("To stop this Mac using Touch ID, turn off Touch ID unlock."));
