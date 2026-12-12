@@ -43,7 +43,9 @@ impl Desktop {
         let app = mock_builder()
             .manage(state.clone())
             .manage(broker::Approvals::default())
+            .manage(crate::updates::PendingUpdate::default())
             .invoke_handler(tauri::generate_handler![
+                crate::updates::pending_update,
                 commands::status,
                 commands::folder_has_vault,
                 commands::create_vault,
@@ -228,6 +230,13 @@ fn creating_a_vault_unlocks_it_and_returns_a_recovery_key() {
 
 /// Test builds don't carry the CLI, so it's unavailable and installing refuses
 /// before asking for an admin password.
+/// The vault screen asks after unlocking; with no check run, there's none.
+#[test]
+fn no_pending_update_until_a_check_finds_one() {
+    let desktop = Desktop::new();
+    assert_eq!(desktop.ok("pending_update", json!({})), Value::Null);
+}
+
 #[test]
 fn the_cli_is_only_offered_when_bundled() {
     let desktop = Desktop::new();

@@ -52,19 +52,33 @@ fn offline(e: impl std::fmt::Display) -> CmdError {
 async fn check<R: Runtime>(app: &AppHandle<R>) -> CmdResult<Option<UpdateView>> {
     let updater = app.updater().map_err(|e| CmdError::other(format!("Updates aren't set up: {e}")))?;
     let update = updater.check().await.map_err(offline)?;
-    let view = update.as_ref().map(|u| UpdateView {
+    let view = update.as_ref().map(view);
+    *app.state::<PendingUpdate>().0.lock().unwrap_or_else(|e| e.into_inner()) = update;
+    Ok(view)
+}
+
+fn view(u: &Update) -> UpdateView {
+    UpdateView {
         version: u.version.clone(),
         current_version: u.current_version.clone(),
         notes: u.body.clone().filter(|n| !n.trim().is_empty()),
-    });
-    *app.state::<PendingUpdate>().0.lock().unwrap_or_else(|e| e.into_inner()) = update;
-    Ok(view)
+    }
 }
 
 /// Looks for a newer version now. `None` when this is the latest.
 #[tauri::command]
 pub async fn check_for_update<R: Runtime>(app: AppHandle<R>) -> CmdResult<Option<UpdateView>> {
     check(&app).await
+}
+
+/// The update the last check found, without checking again. The vault
+/// screen asks when it opens: `update-available` only reaches it while
+/// it's open, and the check may have run while the app was locked.
+#[tauri::command]
+pub fn pending_update<R: Runtime>(app: AppHandle<R>) -> Option<UpdateView> {
+    let pending = app.try_state::<PendingUpdate>()?;
+    let update = pending.0.lock().unwrap_or_else(|e| e.into_inner());
+    update.as_ref().map(view)
 }
 
 /// Downloads the update the last check found, installs it and restarts.

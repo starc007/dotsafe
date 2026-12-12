@@ -101,8 +101,13 @@ export function VaultScreen({ onLocked }: { onLocked: () => void }) {
     const unlistenQuick = listen("open-quick-copy", () => setQuickCopyOpen(true));
     // Each background sync of a bucket vault reports how it went.
     const unlistenSync = listen<SyncView>("sync-status", (e) => setSyncError(e.payload.error));
-    // The background check (release builds) found a newer version.
+    // The background check (release builds) found a newer version, now or
+    // while the app was locked.
     const unlistenUpdate = listen<UpdateView>("update-available", (e) => setUpdate(e.payload));
+    api
+      .pendingUpdate()
+      .then((found) => found && setUpdate((shown) => shown ?? found))
+      .catch(() => {});
     // Settings' "Check for updates" found one: show it now.
     const onFound = (e: Event) => {
       setUpdate((e as CustomEvent<UpdateView>).detail);
