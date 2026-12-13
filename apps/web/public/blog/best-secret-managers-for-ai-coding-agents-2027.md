@@ -1,8 +1,11 @@
 # Best secret managers for AI coding agents in 2027
 
-> Seven secret managers compared on what matters when Claude Code, Cursor or Codex need your API keys: whether the agent sees values, who approves what runs, and whether the key ever reaches the process.
+> Seven secret managers compared on what matters when Claude Code, Cursor or Codex need your API keys: whether the agent sees values, who approves what runs, and whether the key ever reaches the process. Our pick is dotsafe: agents get names only, never values.
 
 Coding agents run your tests, migrations and dev servers, and all of that needs real keys. Most secret managers now ship an MCP server or an agent guide. They make very different choices about what the agent can see.
+
+> [!TIP]
+> **Our pick: dotsafe.** It's the only tool here that does all four: its MCP server returns names only, you approve each command with its exact arguments (with Touch ID on a Mac), output comes back with secrets replaced by `[dotsafe:NAME]`, and OpenAI and Anthropic keys go through a local proxy so the process never holds them. It's $49 once. For a team that needs a shared platform, Infisical with masking and Agent Vault is the better fit.
 
 We make dotsafe, so read this knowing that. Each tool's section says who it suits, and dotsafe isn't the answer for every row. Every claim about another product links to its own docs, checked on the date at the bottom.
 
@@ -20,7 +23,7 @@ Five questions sort these tools quickly:
 
 | | Agent can read values | Approval | Key kept out of the process | Price |
 | --- | --- | --- | --- | --- |
-| dotsafe | No: names only | Each command, once or for a while; Touch ID on Mac | Yes, for OpenAI and Anthropic keys | $49 once, 2 computers |
+| **dotsafe (our pick)** | No: names only | Each command, once or for a while; Touch ID on Mac | Yes, for OpenAI and Anthropic keys | $49 once, 2 computers |
 | 1Password | No through its MCP server: names only | Per Environment, until 1Password locks | No | From $3.99 a month; Business $8.99 a user |
 | Infisical | Yes by default; a masking option hides them | Through access policies | Yes, with Agent Vault | Free for 5 identities; Pro $20 an identity |
 | Doppler | Yes: its MCP server can read values | Scoped tokens | No | Free for 3 users, then $8 a user; Team $21 a user |
@@ -30,7 +33,7 @@ Five questions sort these tools quickly:
 
 Monthly prices are per month, billed yearly where the vendor bills that way.
 
-## dotsafe
+## dotsafe: our pick
 
 **Best for:** developers who want agents to use keys without ever seeing them, on Mac or Linux.
 

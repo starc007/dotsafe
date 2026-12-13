@@ -1,10 +1,13 @@
 # Best .env file alternatives in 2027
 
-> Seven ways to stop keeping secrets in a plain .env file, grouped by approach: encrypted files in git, references to a password manager, hosted services and a local vault. With the command to run your app and to move an existing .env into each.
+> Seven ways to stop keeping secrets in a plain .env file: a local vault, encrypted files in git, references to a password manager and hosted services. Our pick is dotsafe, which takes secrets out of the repo entirely. With the command to run your app and to move an existing .env into each.
 
 A `.env` file is the simplest way to give an app its secrets, and the easiest to leak. It sits in plain text in your project, gets copied between machines over chat, slips into a commit, and is read by every tool and AI agent that can open files in the repo.
 
 There are good alternatives, and they work in very different ways. This post groups them by approach, so you can pick the trade-off first and the tool second.
+
+> [!TIP]
+> **Our pick: dotsafe.** It takes secrets out of your repo entirely: they live in a vault encrypted on your Mac, synced through storage you already own, and `dotsafe run -- npm run dev` gives your app the same variables a `.env` did. `dotsafe import` moves an existing `.env` in one step, and AI agents can run your commands without ever reading a value. If your team needs one hosted source of truth, Doppler or Infisical fits better.
 
 We make dotsafe, one of the tools below. Each section says who a tool suits, and every claim about another tool links to its own docs, checked on the date at the bottom.
 
@@ -12,15 +15,30 @@ We make dotsafe, one of the tools below. Each section says who a tool suits, and
 
 | | Approach | What goes in git | What unlocks the secrets | Run your app | Price |
 | --- | --- | --- | --- | --- | --- |
+| **dotsafe (our pick)** | Local encrypted vault | A link file with ids only | Your master password or Touch ID | `dotsafe run -- npm run dev` | $49 once, 2 computers |
 | direnv | Loads env per directory | Up to you; usually nothing | Nothing: it doesn't encrypt | `cd` into the directory | Free, MIT |
 | dotenvx | Encrypted `.env` in git | The encrypted `.env` | A private key in `.env.keys` | `dotenvx run -- npm run dev` | Free, BSD 3-Clause |
 | SOPS | Encrypted file in git | The encrypted file | age, PGP or a cloud KMS key | `sops exec-env secrets.enc.env 'npm run dev'` | Free, MPL 2.0 |
 | 1Password | References in `.env` | `op://` references, no values | Your 1Password account | `op run --env-file=.env -- npm run dev` | From $3.99 a month |
 | Doppler | Hosted service | Nothing | A Doppler login or token | `doppler run -- npm run dev` | Free for 3 users, then $8 a user |
 | Infisical | Hosted or self-hosted service | A project config file | An Infisical login or machine identity | `infisical sm run -- npm run dev` | Free for 5 identities; Pro $20 an identity |
-| dotsafe | Local encrypted vault | A link file with ids only | Your master password or Touch ID | `dotsafe run -- npm run dev` | $49 once, 2 computers |
 
 Monthly prices are billed yearly where the vendor bills that way.
+
+## dotsafe: our pick, a local vault with no server
+
+dotsafe keeps secrets in an encrypted vault on your Mac or Linux machine, synced through storage you already have, like iCloud Drive, Dropbox or an S3 bucket. There's no dotsafe server holding them, and nothing secret in your repo: the only file it adds is `.dotsafe.json`, which holds ids and is meant to be committed.
+
+```bash
+dotsafe import                    # ./.env into this project's development environment
+rm .env
+dotsafe run -- npm run dev
+```
+
+`dotsafe example -o .env.example` writes the variable names for your repo, and AI agents can run commands with your secrets after you approve them, without ever being given a value. See [Your AI coding agent shouldn't read your .env](/blog/ai-agents-and-env-files).
+
+**Best for:** developers who want secrets out of the repo and away from AI agents.
+**The catch:** one person per license, no team sharing yet, and no Windows.
 
 ## direnv: convenience, not security
 
@@ -104,28 +122,13 @@ infisical sm run -- npm run dev
 **Best for:** teams that want a shared platform and the option to host it themselves.
 **The catch:** a server to run, or a service to trust, and paid plans are per identity.
 
-## dotsafe: a local vault, no server
-
-dotsafe keeps secrets in an encrypted vault on your Mac or Linux machine, synced through storage you already have, like iCloud Drive, Dropbox or an S3 bucket. There's no dotsafe server holding them, and nothing secret in your repo: the only file it adds is `.dotsafe.json`, which holds ids and is meant to be committed.
-
-```bash
-dotsafe import                    # ./.env into this project's development environment
-rm .env
-dotsafe run -- npm run dev
-```
-
-`dotsafe example -o .env.example` writes the variable names for your repo, and AI agents can run commands with your secrets after you approve them, without ever being given a value. See [Your AI coding agent shouldn't read your .env](/blog/ai-agents-and-env-files).
-
-**Best for:** developers working alone who want secrets out of the repo and away from AI agents.
-**The catch:** one person per license, no team sharing yet, and no Windows.
-
 ## How to choose
 
+- **You want nothing secret in the repo, and agents kept away from values:** dotsafe.
 - **You only want the right variables per directory:** direnv, paired with one of the others.
 - **You want secrets in git, encrypted, for free:** dotenvx for plain `.env` files, SOPS for config files and KMS-backed access.
 - **You already pay for 1Password:** put references in your `.env` and use `op run`.
 - **Your team needs one hosted source of truth:** Doppler, or Infisical if you might self-host.
-- **You work alone and want nothing secret in the repo:** dotsafe.
 
 Whichever you pick, a `.env` that was ever committed is still in your git history. Rotate the keys that were in it; our [key rotation guides](/rotate) cover OpenAI, Anthropic, Stripe, AWS and Cloudflare.
 
