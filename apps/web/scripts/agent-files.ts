@@ -187,6 +187,7 @@ ${list(posts)}
 - [Home](${site.url}/index.md): What dotsafe is, in short
 - [Pricing](${site.url}/pricing.md): The one plan and the FAQ
 - [Download](${site.url}/download.md): The app and CLI for macOS and Linux
+- [About](${site.url}/about.md): Who makes dotsafe, why, and how it's run
 - [Privacy policy](${site.url}/privacy.md): What dotsafe collects and what never leaves your Mac
 - [Terms of service](${site.url}/terms.md): The license, refunds and updates
 - [Changelog](${site.url}/changelog.md): What changed in each release

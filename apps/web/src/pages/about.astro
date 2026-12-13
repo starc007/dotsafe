@@ -1,0 +1,14 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import MarkdownPage from '@/components/MarkdownPage.astro';
+import { JsonLd } from '@/components/landing/JsonLd';
+import { docsContent } from '@/lib/docs-content';
+import { aboutData } from '@/lib/structured-data';
+
+const { title, description } = docsContent('/about');
+---
+
+<Layout meta={{ title, description, path: '/about', markdown: '/about.md' }}>
+  <JsonLd data={aboutData} />
+  <MarkdownPage href="/about" eyebrow="About" cta />
+</Layout>

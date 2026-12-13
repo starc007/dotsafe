@@ -6,7 +6,7 @@ import { RELEASES } from '@/lib/changelog';
 import { filesUpdated, newest, pageUpdated } from '@/lib/updated';
 
 /** Every page on the site. Add new routes here; docs pages come from lib/docs.ts. */
-const PAGES = ['', '/pricing', '/download', '/changelog', '/privacy', '/terms', ...DOCS_PATHS, ...CONTENT_PATHS, ...BLOG_PATHS];
+const PAGES = ['', '/pricing', '/download', '/changelog', '/about', '/privacy', '/terms', ...DOCS_PATHS, ...CONTENT_PATHS, ...BLOG_PATHS];
 
 /** Pages built from code and data rather than a Markdown file: what they're made of. */
 const SOURCES: Record<string, string[]> = {

@@ -17,6 +17,29 @@ const publisher = {
   sameAs: site.profiles,
 };
 
+/** Who makes dotsafe and writes the blog, with an `@id` like the Organization. */
+const person = {
+  '@type': 'Person',
+  '@id': `${author.url}/#person`,
+  name: author.name,
+  url: author.url,
+  sameAs: author.profiles,
+  worksFor: { '@id': publisher['@id'] },
+};
+
+/** The about page: dotsafe, and the person who makes it. */
+export const aboutData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'AboutPage', url: `${site.url}/about`, name: `About ${site.name}`, about: publisher, mainEntity: person },
+    { ...publisher, founder: { '@id': person['@id'] } },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [{ '@type': 'ListItem', position: 1, name: 'About', item: `${site.url}/about` }],
+    },
+  ],
+};
+
 /** dotsafe as a paid developer app, for the home and pricing pages. */
 const app = {
   '@type': 'SoftwareApplication',
@@ -139,14 +162,7 @@ export function blogPostData({
         image: `${site.url}/og${href}.png`,
         encoding: { '@type': 'MediaObject', encodingFormat: 'text/markdown', contentUrl: `${url}.md` },
         about: { '@type': 'SoftwareApplication', name: site.name, url: site.url },
-        author: {
-          '@type': 'Person',
-          '@id': `${author.url}/#person`,
-          name: author.name,
-          url: author.url,
-          sameAs: author.profiles,
-          worksFor: { '@id': publisher['@id'] },
-        },
+        author: person,
         publisher,
       },
       {
