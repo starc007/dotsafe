@@ -1,5 +1,5 @@
 import { FAQ } from '@/lib/faq';
-import { demo, links, site } from '@/lib/site';
+import { author, demo, links, site } from '@/lib/site';
 
 /** schema.org data for <JsonLd>, so search engines and agents read the
  * product, its price, the FAQ and the docs without parsing the layout. */
@@ -139,7 +139,14 @@ export function blogPostData({
         image: `${site.url}/og${href}.png`,
         encoding: { '@type': 'MediaObject', encodingFormat: 'text/markdown', contentUrl: `${url}.md` },
         about: { '@type': 'SoftwareApplication', name: site.name, url: site.url },
-        author: publisher,
+        author: {
+          '@type': 'Person',
+          '@id': `${author.url}/#person`,
+          name: author.name,
+          url: author.url,
+          sameAs: author.profiles,
+          worksFor: { '@id': publisher['@id'] },
+        },
         publisher,
       },
       {
