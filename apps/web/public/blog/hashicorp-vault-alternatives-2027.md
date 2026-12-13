@@ -1,6 +1,6 @@
 # Best HashiCorp Vault alternatives in 2027
 
-> Eight HashiCorp Vault alternatives compared: dotsafe, OpenBao, Infisical, AWS Secrets Manager, Doppler, 1Password, Bitwarden Secrets Manager and SOPS. Our pick is dotsafe, for developers whose Vault mostly holds their own app secrets. License, what you have to run, price, and which one fits once you know why you're leaving Vault.
+> Eight HashiCorp Vault alternatives compared on license, what you run and price. Our pick is dotsafe, for developers whose Vault holds their app secrets.
 
 HashiCorp Vault can do almost anything with secrets: dynamic database credentials, PKI, encryption as a service, fine-grained policies. It also asks a lot: a server to run, unsealing, storage, upgrades, and since version 1.15, the Business Source License instead of an open source one.
 

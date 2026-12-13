@@ -1,6 +1,6 @@
 # What is a local-first secret manager?
 
-> A local-first secret manager keeps your API keys and environment variables encrypted on your own device, works offline, and syncs without a vendor server that can read them. How that differs from hosted, self-hosted and zero-knowledge secret managers, and how to tell which one you're looking at.
+> A local-first secret manager keeps keys encrypted on your device, works offline, and syncs with no vendor server that can read them. How to spot one.
 
 A **local-first secret manager** keeps your secrets on your own device, encrypted, as the main copy. It works with no network, and when it syncs, it syncs through storage that only ever sees ciphertext. There's no vendor server that holds your secrets or can decrypt them.
 

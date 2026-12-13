@@ -1,6 +1,6 @@
 # Cloudflare API token: create, roll and rotate it
 
-> How to create a Cloudflare API token, choose between a user token and an account token, roll it without breaking your deploys, and what to do when one leaks. Plus how dotsafe rolls it and updates your Workers in one step.
+> Create a Cloudflare API token, pick user or account scope, roll it without breaking deploys, and handle a leak. Plus how dotsafe does it in one step.
 
 A Cloudflare API token is a scoped credential for the Cloudflare API and Wrangler, which reads it from `CLOUDFLARE_API_TOKEN`. Rolling a token gives it a new value with the same permissions, and the previous value stops working. That makes Cloudflare different from most providers: there's no overlap, so everything that uses the token has to get the new value straight away.
 

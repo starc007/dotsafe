@@ -1,6 +1,6 @@
 # Best secret managers for AI coding agents in 2027
 
-> Seven secret managers compared on what matters when Claude Code, Cursor or Codex need your API keys: whether the agent sees values, who approves what runs, and whether the key ever reaches the process. Our pick is dotsafe: agents get names only, never values.
+> Seven secret managers compared on whether Claude Code, Cursor or Codex sees your keys. Our pick is dotsafe: agents get names only, never values.
 
 Coding agents run your tests, migrations and dev servers, and all of that needs real keys. Most secret managers now ship an MCP server or an agent guide. They make very different choices about what the agent can see.
 
