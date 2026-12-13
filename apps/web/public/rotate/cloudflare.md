@@ -1,8 +1,8 @@
-# Rotate your Cloudflare API token
+# Cloudflare API token: create, roll and rotate it
 
-> How to roll a Cloudflare API token without breaking your deploys, what to do when one leaks, and how dotsafe rolls it and updates your Workers in one step.
+> How to create a Cloudflare API token, choose between a user token and an account token, roll it without breaking your deploys, and what to do when one leaks. Plus how dotsafe rolls it and updates your Workers in one step.
 
-Rolling a Cloudflare API token gives it a new value with the same permissions, and the previous value stops working. That makes Cloudflare different from most providers: there's no overlap, so everything that uses the token has to get the new value straight away.
+A Cloudflare API token is a scoped credential for the Cloudflare API and Wrangler, which reads it from `CLOUDFLARE_API_TOKEN`. Rolling a token gives it a new value with the same permissions, and the previous value stops working. That makes Cloudflare different from most providers: there's no overlap, so everything that uses the token has to get the new value straight away.
 
 ## At a glance
 
@@ -16,6 +16,23 @@ Rolling a Cloudflare API token gives it a new value with the same permissions, a
 | Leak detection | GitHub secret scanning: a token found in a public repo is revoked and you get an email |
 
 The Global API Key is the legacy way in: one per user, with full access and no IP or expiry limits. Use scoped API tokens instead.
+
+## User token or account token?
+
+- **User tokens** act on your behalf, with a subset of your own permissions. Good for scripts and your own machine.
+- **Account API tokens** belong to the account, not a person, so they keep working after whoever made them leaves. Good for CI/CD and integrations. Not every API endpoint accepts them yet: check Cloudflare's compatibility list first.
+
+## Create a Cloudflare API token
+
+1. In the dashboard, go to **My Profile** → **API Tokens** for a user token, or **Manage account** → **Account API tokens** for an account token.
+2. Select **Create token**, and give it a name that says what it's for.
+3. Pick a template, such as **Edit zone DNS** or **Edit Cloudflare Workers**, or **Start from scratch**.
+4. Grant only the permissions it needs, on only the accounts or zones it needs. `Edit` is full create, read, update, delete and list; `Read` is read and list.
+5. Optionally set an expiry and client IP filtering.
+6. Select **Continue to summary**, then **Create token**, and copy the value. Cloudflare shows it only once.
+7. Check it works: `curl https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN"` should report `active`.
+
+Keep the value out of `.env` files and your repo: anyone holding it can do everything its permissions allow.
 
 ## Roll a token by hand
 
@@ -59,11 +76,11 @@ For an account-owned token, connect with `--set account_id=<id>`. Because Cloudf
 
 ## Sources
 
-Checked on November 11, 2026.
+Checked on December 13, 2026.
 
 - [API token formats](https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/) (prefixes, verify endpoint, GitHub secret scanning)
 - [Roll a token](https://developers.cloudflare.com/fundamentals/api/how-to/roll-token/)
 - [Roll a user token's value](https://developers.cloudflare.com/api/resources/user/subresources/tokens/subresources/value/methods/update/) and [an account token's value](https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/subresources/value/methods/update/)
-- [Create a token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) and [account-owned tokens](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/)
+- [Create a token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/), [token templates](https://developers.cloudflare.com/fundamentals/api/reference/template/) and [account API tokens](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) (including which endpoints accept them)
 - [API keys](https://developers.cloudflare.com/fundamentals/api/get-started/keys/) (Global API Key)
 - [Wrangler environment variables](https://developers.cloudflare.com/workers/wrangler/system-environment-variables/)
