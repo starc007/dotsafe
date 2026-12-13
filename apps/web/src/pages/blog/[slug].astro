@@ -1,7 +1,7 @@
 ---
 import Layout from '@/layouts/Layout.astro';
 import MarkdownPage from '@/components/MarkdownPage.astro';
-import { BLOG, POSTS } from '@/lib/blog';
+import { BLOG, POSTS, postImagePath } from '@/lib/blog';
 import { docsContent } from '@/lib/docs-content';
 
 /** One static page per post in lib/blog.ts; anything else is a 404. */
@@ -12,8 +12,9 @@ export function getStaticPaths() {
 const href = `${BLOG.href}/${Astro.params.slug}`;
 const { title, description } = docsContent(href);
 const { published } = Astro.props;
+const image = { path: postImagePath(Astro.params.slug), alt: `${title}, on the dotsafe blog` };
 ---
 
-<Layout meta={{ title, description, path: href, markdown: `${href}.md`, blogFeed: true }}>
+<Layout meta={{ title, description, path: href, markdown: `${href}.md`, blogFeed: true, image, article: true }}>
   <MarkdownPage href={href} eyebrow="Blog" section={{ name: 'Blog', href: BLOG.href }} published={published} cta />
 </Layout>

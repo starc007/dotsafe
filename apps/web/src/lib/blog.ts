@@ -24,4 +24,7 @@ export const POSTS: Post[] = [
   { slug: 'ai-agents-and-env-files', published: '2026-11-12' },
 ];
 
-export const BLOG_PATHS = [BLOG.href, ...POSTS.map((p) => `${BLOG.href}/${p.slug}`)];
+/** A post's share image, drawn from its title (src/pages/og/blog/[slug].png.ts). */
+export const postImagePath = (slug: string) => `/og${BLOG.href}/${slug}.png`;
+
+export const BLOG_PATHS =[BLOG.href, ...POSTS.map((p) => `${BLOG.href}/${p.slug}`)];

@@ -16,6 +16,11 @@ export type PageMeta = {
   blogFeed?: boolean;
   /** Kept out of search, and never sends a referrer. */
   private?: boolean;
+  /** The page's own share image, the same size as the site's. Leave out to
+   * use the site's. */
+  image?: { path: string; alt: string };
+  /** Marks the page as an article for link previews. */
+  article?: boolean;
 };
 
 /** The share image (src/pages/og.png.ts). */

@@ -136,7 +136,7 @@ export function blogPostData({
         url,
         datePublished: published,
         dateModified: updated && updated > published ? updated : published,
-        image: `${site.url}/og.png`,
+        image: `${site.url}/og${href}.png`,
         encoding: { '@type': 'MediaObject', encodingFormat: 'text/markdown', contentUrl: `${url}.md` },
         about: { '@type': 'SoftwareApplication', name: site.name, url: site.url },
         author: publisher,
