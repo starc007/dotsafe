@@ -18,6 +18,14 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.2.2',
+    date: '2026-12-13',
+    title: 'Sync fix for Cloudflare R2',
+    changes: [
+      'Vaults in Cloudflare R2 sync again. Saves kept failing with "kept changing while it was being saved", because R2 marks its ETags as weak when it compresses a download and then refuses them on save.',
+    ],
+  },
+  {
     version: '0.2.1',
     date: '2026-12-12',
     title: 'Fixes for bucket vaults and updates',
