@@ -4,25 +4,53 @@ import { demo, links, site } from '@/lib/site';
 /** schema.org data for <JsonLd>, so search engines and agents read the
  * product, its price, the FAQ and the docs without parsing the layout. */
 
-const publisher = { '@type': 'Organization', name: site.name, url: site.url, sameAs: [links.github] };
+/** One Organization everywhere, with an `@id` so search engines and AI answers
+ * join every page's mentions into one entity, told apart from other companies
+ * called dotsafe by its description, logo and profiles. */
+const publisher = {
+  '@type': 'Organization',
+  '@id': `${site.url}/#organization`,
+  name: site.name,
+  url: site.url,
+  description: site.description,
+  logo: { '@type': 'ImageObject', url: `${site.url}/apple-icon.png`, width: 180, height: 180 },
+  sameAs: site.profiles,
+};
+
+/** dotsafe as a paid developer app, for the home and pricing pages. */
+const app = {
+  '@type': 'SoftwareApplication',
+  '@id': `${site.url}/#app`,
+  name: site.name,
+  description: site.description,
+  url: site.url,
+  applicationCategory: 'DeveloperApplication',
+  applicationSubCategory: 'Secret manager',
+  operatingSystem: 'macOS 13 or later, Linux (x86_64 and arm64)',
+  downloadUrl: links.download,
+  license: 'https://opensource.org/license/mit',
+  offers: { '@type': 'Offer', price: site.price, priceCurrency: 'USD', url: `${site.url}/pricing` },
+  publisher,
+};
+
+/** The pricing page: the app and its price, under the home page. */
+export const pricingData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    app,
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Pricing', item: `${site.url}/pricing` }],
+    },
+  ],
+};
 
 /** The home page: the site and dotsafe as a paid macOS developer app. */
 export const homeData = {
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'WebSite', name: site.name, url: site.url, description: site.description, publisher },
-    {
-      '@type': 'SoftwareApplication',
-      name: site.name,
-      description: site.description,
-      url: site.url,
-      applicationCategory: 'DeveloperApplication',
-      operatingSystem: 'macOS 13 or later, Linux (x86_64 and arm64)',
-      downloadUrl: links.download,
-      license: 'https://opensource.org/license/mit',
-      offers: { '@type': 'Offer', price: site.price, priceCurrency: 'USD', url: `${site.url}/pricing` },
-      publisher,
-    },
+    { '@type': 'WebSite', '@id': `${site.url}/#website`, name: site.name, url: site.url, description: site.description, publisher },
+    app,
     {
       '@type': 'VideoObject',
       name: 'dotsafe demo',
