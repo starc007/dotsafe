@@ -25,6 +25,9 @@ struct Bucket {
     objects: Mutex<BTreeMap<String, (Vec<u8>, String)>>,
     versions: AtomicU64,
     unsigned: AtomicU64,
+    /// Acts like R2: a GET that accepts gzip gets a weak ETag (`W/"…"`),
+    /// and `If-Match` compares strongly, so a weak tag never matches.
+    r2: bool,
 }
 
 fn header(req: &tiny_http::Request, name: &'static str) -> Option<String> {
@@ -53,8 +56,11 @@ fn serve(bucket: Arc<Bucket>) -> String {
             let response = match (method.as_str(), key.is_empty()) {
                 ("GET", true) => list(&bucket, &query),
                 ("GET", false) => match bucket.objects.lock().unwrap().get(&key) {
-                    Some((bytes, etag)) => Response::from_data(bytes.clone())
-                        .with_header(Header::from_bytes("ETag", etag.as_str()).unwrap()),
+                    Some((bytes, etag)) => {
+                        let gzip = header(&req, "Accept-Encoding").is_some_and(|a| a.contains("gzip"));
+                        let etag = if bucket.r2 && gzip { format!("W/{etag}") } else { etag.clone() };
+                        Response::from_data(bytes.clone()).with_header(Header::from_bytes("ETag", etag.as_str()).unwrap())
+                    }
                     None => Response::from_string("<Error><Code>NoSuchKey</Code></Error>").with_status_code(404),
                 },
                 ("PUT", false) => {
@@ -216,4 +222,38 @@ fn a_vault_in_a_bucket_syncs_between_devices() {
     a.sync().unwrap();
     let Some(Record::Environment(after)) = a.get(env.id).unwrap() else { panic!() };
     assert_eq!(after.value("STRIPE_KEY"), Some("sk_live_rotated"));
+}
+
+/// R2 weakens the ETag of a compressed GET and refuses a weak `If-Match`.
+/// Writes must still go through, including with a weak tag a cache saved
+/// before this was handled.
+#[test]
+fn weak_etags_from_r2_still_allow_conditional_writes() {
+    let bucket = Arc::new(Bucket { r2: true, ..Bucket::default() });
+    let endpoint = serve(bucket);
+    let s3 = store(&endpoint, "v");
+
+    s3.put("vault.json", b"one", Cond::IfAbsent).unwrap();
+    let read = s3.get("vault.json").unwrap().unwrap();
+    assert!(!read.etag.starts_with("W/"), "ETags are kept strong");
+    assert!(matches!(s3.put("vault.json", b"two", Cond::IfMatch(read.etag)).unwrap(), Put::Written(_)));
+    let cached_weak = format!("W/{}", s3.get("vault.json").unwrap().unwrap().etag);
+    assert!(matches!(s3.put("vault.json", b"three", Cond::IfMatch(cached_weak)).unwrap(), Put::Written(_)));
+    // A real conflict is still one.
+    assert_eq!(s3.put("vault.json", b"four", Cond::IfMatch("W/\"stale\"".into())).unwrap(), Put::Conflict);
+
+    // A vault edited and synced through the cache, as in the app.
+    let cache = tempfile::tempdir().unwrap();
+    let vault = Vault::create(CachedStore::open(store(&endpoint, "r2"), cache.path()).unwrap(), "pw", FAST).unwrap();
+    let device = Uuid::new_v4();
+    let mut env = Environment::new(Uuid::new_v4(), "production", vault.stamp(device));
+    env.set("KEY", "one", vault.stamp(device));
+    vault.put(Record::Environment(env.clone())).unwrap();
+    vault.sync().unwrap();
+    env.set("KEY", "two", vault.stamp(device));
+    vault.put(Record::Environment(env.clone())).unwrap();
+    vault.sync().unwrap();
+    vault.reset_recovery_key().unwrap();
+    let Some(Record::Environment(after)) = vault.get(env.id).unwrap() else { panic!() };
+    assert_eq!(after.value("KEY"), Some("two"));
 }

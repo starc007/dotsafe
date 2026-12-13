@@ -84,7 +84,17 @@ impl S3Store {
 }
 
 fn etag_of(res: &ureq::http::Response<ureq::Body>) -> Option<ETag> {
-    res.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_owned)
+    res.headers().get("etag").and_then(|v| v.to_str().ok()).map(|e| strong(e).to_owned())
+}
+
+/// The ETag without a weak marker. R2 sends `W/"…"` when it compresses a
+/// GET (the client asks for gzip), but `If-Match` compares strongly, so a
+/// weak tag never matches and every write would look like a conflict. The
+/// object's ETag is the same with or without it, and listings send it
+/// without. Also applied to tags sent back, since a cache may have saved
+/// weak ones.
+fn strong(etag: &str) -> &str {
+    etag.strip_prefix("W/").unwrap_or(etag)
 }
 
 impl Store for S3Store {
@@ -126,7 +136,7 @@ impl Store for S3Store {
                 let Some(key) = item.key.strip_prefix(&strip) else { continue };
                 let name = key.rsplit('/').next().unwrap_or(key);
                 if !name.starts_with('.') && !name.is_empty() {
-                    metas.push(ObjectMeta { key: key.to_owned(), etag: item.etag });
+                    metas.push(ObjectMeta { key: key.to_owned(), etag: strong(&item.etag).to_owned() });
                 }
             }
             match page.next_continuation_token {
@@ -166,7 +176,7 @@ impl Store for S3Store {
         req = match &cond {
             Cond::Any => req,
             Cond::IfAbsent => req.header("if-none-match", "*"),
-            Cond::IfMatch(etag) => req.header("if-match", etag.as_str()),
+            Cond::IfMatch(etag) => req.header("if-match", strong(etag)),
         };
         let mut res = req.send(bytes).map_err(|_| self.unreachable())?;
         match res.status().as_u16() {
