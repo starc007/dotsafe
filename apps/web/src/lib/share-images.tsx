@@ -6,9 +6,9 @@ import { Resvg } from '@resvg/resvg-js';
 import satori, { type SatoriOptions } from 'satori';
 import { ogImage } from '@/lib/seo';
 
-/** The share image and the home screen icon, drawn at build time
- * (src/pages/og.png.ts, src/pages/apple-icon.png.ts): JSX laid out by satori,
- * then rasterised to PNG. */
+/** The share images and the home screen icon, drawn at build time
+ * (src/pages/og.png.ts, src/pages/og/blog/[slug].png.ts,
+ * src/pages/apple-icon.png.ts): JSX laid out by satori, then rasterised to PNG. */
 
 /** Inter's font files. The package is in this app's node_modules or the
  * workspace root's, depending on how bun linked the install, so look upward
@@ -45,19 +45,29 @@ export function appleIcon() {
   );
 }
 
-/** The link preview: the hero in one frame. The name and claim on white,
- * the app on a painted frame running off the right edge. There's no WebGL
- * here, so the meadow scene is layered gradients in the same colours. */
-export async function shareImage() {
+/** Inter and the app screenshot, read from disk. */
+async function assets() {
   const fonts = fontsDir();
   const [regular, medium, shot] = await Promise.all([
     readFile(join(fonts, 'inter-latin-400-normal.woff')),
     readFile(join(fonts, 'inter-latin-500-normal.woff')),
     readFile(join(process.cwd(), 'src/assets/app.png')),
   ]);
-  const screenshot = `data:image/png;base64,${shot.toString('base64')}`;
+  return {
+    screenshot: `data:image/png;base64,${shot.toString('base64')}`,
+    fonts: [
+      { name: 'Inter', data: regular, weight: 400 as const, style: 'normal' as const },
+      { name: 'Inter', data: medium, weight: 500 as const, style: 'normal' as const },
+    ],
+  };
+}
 
-  return png(
+/** The share image's layout: the logo top left, the given text below it,
+ * the site's address at the bottom, and the app on a painted frame running
+ * off the right edge. There's no WebGL here, so the meadow scene is layered
+ * gradients in the same colours. */
+function frame(screenshot: string, text: ReactNode, address: string) {
+  return (
     <div style={{ display: 'flex', width: '100%', height: '100%', background: '#fff', fontFamily: 'Inter' }}>
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '64px 0 60px 72px', width: 560 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 34, fontWeight: 500, letterSpacing: '-0.02em', color: '#171717' }}>
@@ -65,13 +75,10 @@ export async function shareImage() {
           dotsafe
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 400, fontSize: 38, fontWeight: 500, lineHeight: 1.15, letterSpacing: '-0.025em' }}>
-            <span style={{ color: '#171717' }}>Secrets that never leave your Mac.</span>
-            <span style={{ color: '#8a8a8a', marginTop: 6 }}>Synced through storage you own.</span>
-          </div>
+          {text}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 22, color: '#8a8a8a' }}>
             <span style={{ display: 'flex', width: 10, height: 10, borderRadius: 5, background: '#a3e635' }} />
-            dotsafe.dev
+            {address}
           </div>
         </div>
       </div>
@@ -99,12 +106,30 @@ export async function shareImage() {
           <img src={screenshot} width={900} height={485} style={{ borderRadius: 12 }} alt="" />
         </div>
       </div>
-    </div>,
-    ogImage.width,
-    ogImage.height,
-    [
-      { name: 'Inter', data: regular, weight: 400, style: 'normal' },
-      { name: 'Inter', data: medium, weight: 500, style: 'normal' },
-    ],
+    </div>
   );
+}
+
+/** The link preview: the hero in one frame, the name and claim on white. */
+export async function shareImage() {
+  const { screenshot, fonts } = await assets();
+  const text = (
+    <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 400, fontSize: 38, fontWeight: 500, lineHeight: 1.15, letterSpacing: '-0.025em' }}>
+      <span style={{ color: '#171717' }}>Secrets that never leave your Mac.</span>
+      <span style={{ color: '#8a8a8a', marginTop: 6 }}>Synced through storage you own.</span>
+    </div>
+  );
+  return png(frame(screenshot, text, 'dotsafe.dev'), ogImage.width, ogImage.height, fonts);
+}
+
+/** A blog post's link preview (src/pages/og/blog/[slug].png.ts): the same
+ * frame, with the post's title in place of the claim. */
+export async function postShareImage(title: string) {
+  const { screenshot, fonts } = await assets();
+  const text = (
+    <div style={{ display: 'flex', maxWidth: 440, fontSize: 46, fontWeight: 500, lineHeight: 1.1, letterSpacing: '-0.03em', color: '#171717' }}>
+      {title}
+    </div>
+  );
+  return png(frame(screenshot, text, 'dotsafe.dev/blog'), ogImage.width, ogImage.height, fonts);
 }
