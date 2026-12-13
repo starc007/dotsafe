@@ -1,10 +1,13 @@
 # Best HashiCorp Vault alternatives in 2027
 
-> Eight HashiCorp Vault alternatives compared: OpenBao, Infisical, AWS Secrets Manager, Doppler, 1Password, Bitwarden Secrets Manager, SOPS and dotsafe. License, what you have to run, price, and which one fits once you know why you're leaving Vault.
+> Eight HashiCorp Vault alternatives compared: dotsafe, OpenBao, Infisical, AWS Secrets Manager, Doppler, 1Password, Bitwarden Secrets Manager and SOPS. Our pick is dotsafe, for developers whose Vault mostly holds their own app secrets. License, what you have to run, price, and which one fits once you know why you're leaving Vault.
 
 HashiCorp Vault can do almost anything with secrets: dynamic database credentials, PKI, encryption as a service, fine-grained policies. It also asks a lot: a server to run, unsealing, storage, upgrades, and since version 1.15, the Business Source License instead of an open source one.
 
-Most people looking for a Vault alternative want one of three things: **the same thing under an open source license**, **the same job without running a server**, or **something much simpler** for their own app secrets. This post sorts the alternatives that way.
+> [!TIP]
+> **Our pick: dotsafe.** If your Vault mostly holds API keys and database URLs for your own apps, you don't need a secrets server. dotsafe keeps them encrypted on your Mac, synced through storage you already own, with nothing to run, unseal or upgrade. AI coding agents never get a value, it's open source (MIT), and it's $49 once. If you need dynamic credentials, PKI or policies across a company, OpenBao is the straight swap.
+
+Most people looking for a Vault alternative want one of three things: **something much simpler** for their own app secrets, **the same thing under an open source license**, or **the same job without running a server**. This post sorts the alternatives that way.
 
 We make dotsafe, one of the tools below, so read this knowing that. Each section says who a tool suits, and every claim about another product links to its own pages, checked on the dates at the bottom.
 
@@ -12,6 +15,7 @@ We make dotsafe, one of the tools below, so read this knowing that. Each section
 
 | | Kind | You run a server | License | Price |
 | --- | --- | --- | --- | --- |
+| **dotsafe (our pick)** | Local encrypted vault | No | MIT | $49 once, 2 computers |
 | HashiCorp Vault | Secrets infrastructure | Yes, or pay for HCP Vault Dedicated | Business Source License 1.1 | Community edition free to self-host |
 | OpenBao | Vault fork | Yes | MPL 2.0 | Free |
 | Infisical | Secrets platform | Optional: cloud or self-hosted | MIT, enterprise features separate | Free for 5 identities; Pro $20 an identity |
@@ -20,9 +24,28 @@ We make dotsafe, one of the tools below, so read this knowing that. Each section
 | 1Password | Hosted, end to end encrypted | No | Proprietary | From $3.99 a month; Business $8.99 a user |
 | Bitwarden Secrets Manager | Hosted, end to end encrypted | No, or self-host on Enterprise | Server AGPL 3.0 | Free for 2 users; Teams $6 a user |
 | SOPS | Encrypted files in git | No | MPL 2.0 | Free |
-| dotsafe | Local encrypted vault | No | MIT | $49 once, 2 computers |
 
 Monthly prices are per month, billed yearly where the vendor bills that way.
+
+## Something much simpler
+
+If Vault was really holding your own app's API keys and database URLs, you may not need a secrets server at all.
+
+### dotsafe: our pick
+
+**Best for:** developers who used Vault for their own app secrets and want them encrypted on their own machine, with AI coding agents kept away from the values.
+
+dotsafe keeps secrets in a vault encrypted on your Mac, synced through storage you already own: iCloud Drive, Google Drive, Dropbox, an S3 or R2 bucket, or WebDAV. There's no server to run or unseal, and no dotsafe server holding your vault. `dotsafe run -- npm run dev` replaces `vault kv get` and Vault Agent for local work, and a [daemon](/docs/servers) runs cron jobs on a Linux server with no password or token stored on its disk.
+
+Agents such as Claude Code, Cursor and Codex see variable names only and ask to run commands, which you approve, with Touch ID on a Mac. Values never reach them.
+
+**Where it falls short:** it's not infrastructure. No dynamic credentials, PKI or fine-grained policies, and one person per license with no team sharing yet. If you need those, OpenBao is the straight swap. [dotsafe vs Vault](/alternatives/hashicorp-vault).
+
+### SOPS
+
+**Best for:** infrastructure teams that keep config in git and already use age, PGP or a cloud KMS.
+
+SOPS encrypts the values in YAML, JSON and `.env` files so you can commit them. It can even use Vault's transit engine as its key. Key names stay in cleartext. [dotsafe vs SOPS](/alternatives/sops).
 
 ## The same thing, open source
 
@@ -62,32 +85,12 @@ Doppler keeps secrets in its cloud, syncs them to CI and cloud platforms, and ru
 
 Both encrypt end to end. 1Password keeps developer secrets next to your passwords and runs commands with `op run`. Bitwarden Secrets Manager has machine accounts scoped to the secrets you give them, and `bws run`. [dotsafe vs 1Password](/alternatives/1password), [dotsafe vs Bitwarden](/alternatives/bitwarden-secrets-manager).
 
-## Something much simpler
-
-If Vault was really holding your own app's API keys and database URLs, you may not need a secrets server at all.
-
-### SOPS
-
-**Best for:** infrastructure teams that keep config in git and already use age, PGP or a cloud KMS.
-
-SOPS encrypts the values in YAML, JSON and `.env` files so you can commit them. It can even use Vault's transit engine as its key. Key names stay in cleartext. [dotsafe vs SOPS](/alternatives/sops).
-
-### dotsafe
-
-**Best for:** developers who used Vault for their own app secrets and want them encrypted on their own machine, with AI coding agents kept away from the values.
-
-dotsafe keeps secrets in a vault encrypted on your Mac, synced through storage you already own: iCloud Drive, Google Drive, Dropbox, an S3 or R2 bucket, or WebDAV. There's no server to run or unseal, and no dotsafe server holding your vault. `dotsafe run -- npm run dev` replaces `vault kv get` and Vault Agent for local work, and a [daemon](/docs/servers) runs cron jobs on a Linux server with no password or token stored on its disk.
-
-Agents such as Claude Code, Cursor and Codex see variable names only and ask to run commands, which you approve, with Touch ID on a Mac. Values never reach them.
-
-**Where it falls short:** it's not infrastructure. No dynamic credentials, PKI or fine-grained policies, and one person per license with no team sharing yet. If you need those, OpenBao is the straight swap. [dotsafe vs Vault](/alternatives/hashicorp-vault).
-
 ## How to choose
 
+- **You only need your own app secrets, safely:** dotsafe for a local vault, or SOPS for files in git.
 - **You like Vault, not its license:** OpenBao.
 - **You want Vault's job done without running it:** Infisical, AWS Secrets Manager or Doppler.
 - **You want end to end encryption from a hosted service:** 1Password or Bitwarden Secrets Manager.
-- **You only need your own app secrets, safely:** SOPS for files in git, dotsafe for a local vault.
 
 ## Sources
 
