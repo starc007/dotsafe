@@ -48,3 +48,11 @@ export const site = {
    * each new one (X, Product Hunt, AlternativeTo…) here. */
   profiles: [links.github],
 };
+
+/** Who writes the blog, for each post's byline and its `author`. */
+export const author = {
+  name: 'Saurabh Chauhan',
+  url: 'https://saura3h.xyz',
+  x: '@saurra3h',
+  profiles: ['https://github.com/starc007', 'https://x.com/saurra3h', 'https://www.linkedin.com/in/starc007'],
+};

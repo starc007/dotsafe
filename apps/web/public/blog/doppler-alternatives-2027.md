@@ -1,6 +1,6 @@
 # Best Doppler alternatives in 2027
 
-> Seven Doppler alternatives compared: dotsafe, Infisical, 1Password, Bitwarden Secrets Manager, HashiCorp Vault, dotenvx and SOPS. Our pick is dotsafe, for developers who want Doppler's `run` workflow without a hosted service. Where each keeps your secrets, what it costs, how AI agents get keys, and how to move off Doppler.
+> Seven Doppler alternatives compared on where secrets live, price and AI agent access. Our pick is dotsafe: Doppler's run workflow, no hosted service.
 
 Doppler is a good hosted secrets service, and for many teams it's the right one. People look for an alternative for a few reasons: per-user pricing that grows with the team, secrets that live on someone else's servers, an MCP server that can hand values to AI agents, or simply wanting something that works offline.
 

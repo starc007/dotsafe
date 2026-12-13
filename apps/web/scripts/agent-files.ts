@@ -1,7 +1,8 @@
 /**
  * Writes the site's files for AI agents into public/, before every dev and
  * build: Markdown copies of the home, pricing, download and changelog pages, llms.txt,
- * llms-full.txt (every docs page in one file) and an RSS feed of releases.
+ * llms-full.txt (pricing, the docs, the content pages and the blog in one file)
+ * and RSS feeds of releases and posts.
  *
  * They're built from the same data as the pages (lib/), so they can't drift.
  * The docs pages' own .md files are written by hand in public/docs and only
@@ -157,7 +158,7 @@ out(
 
 > ${SUMMARY}
 
-Every page on this site is also plain Markdown: add \`.md\` to its URL (the home page is ${site.url}/index.md). [llms-full.txt](${site.url}/llms-full.txt) has every docs page in one file.
+Every page on this site is also plain Markdown: add \`.md\` to its URL (the home page is ${site.url}/index.md). [llms-full.txt](${site.url}/llms-full.txt) has pricing, every docs page, the comparisons, use cases, key rotation guides and blog posts in one file.
 
 ${docs.map((g) => `## ${g.title}\n\n${list(g.pages)}`).join('\n\n')}
 
@@ -186,6 +187,7 @@ ${list(posts)}
 - [Home](${site.url}/index.md): What dotsafe is, in short
 - [Pricing](${site.url}/pricing.md): The one plan and the FAQ
 - [Download](${site.url}/download.md): The app and CLI for macOS and Linux
+- [About](${site.url}/about.md): Who makes dotsafe, why, and how it's run
 - [Privacy policy](${site.url}/privacy.md): What dotsafe collects and what never leaves your Mac
 - [Terms of service](${site.url}/terms.md): The license, refunds and updates
 - [Changelog](${site.url}/changelog.md): What changed in each release
@@ -193,16 +195,22 @@ ${list(posts)}
 `,
 );
 
+// Everything an agent might cite, in one file: pricing, the docs, the
+// comparison, use-case and rotation pages, and the blog.
+const fullPages = [
+  { href: '/pricing', markdown: `# Pricing\n\n${pricing}` },
+  ...docs.flatMap((g) => g.pages),
+  ...[ALTERNATIVES, USE_CASES, ROTATION].flatMap((s) => sectionGroups(s).flatMap((g) => g.pages)),
+  ...posts,
+];
+
 out(
   'llms-full.txt',
-  `# ${site.name} docs
+  `# ${site.name}
 
 > ${SUMMARY}
 
-${docs
-  .flatMap((g) => g.pages)
-  .map((p) => `<!-- ${abs(p.href)} -->\n\n${absolutize(p.markdown.trim())}`)
-  .join('\n\n---\n\n')}
+${fullPages.map((p) => `<!-- ${abs(p.href)} -->\n\n${absolutize(p.markdown.trim())}`).join('\n\n---\n\n')}
 `,
 );
 

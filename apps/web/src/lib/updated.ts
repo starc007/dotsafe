@@ -6,14 +6,26 @@ import { join } from 'node:path';
  * `dateModified` and the sitemap's `<lastmod>` (build time only: it uses fs and
  * git). Search engines and AI answers weigh how fresh a page is.
  *
- * It's the last commit that touched `public/<href>.md`. A shallow clone would
- * give every file the same date, so there git isn't trusted. Without a usable
- * date from git, a "Checked on <date>." line in the page is used (the
- * alternatives pages have one), and otherwise there's no date at all: no date
- * is better than a wrong one. */
+ * It's the last commit that touched `public/<href>.md`. Cloudflare's builds
+ * start from a shallow clone, which would give every file the same date, so
+ * the history is fetched first (the repo is public); if that fails, git isn't
+ * trusted. Without a usable date from git, a "Checked on <date>." line in the
+ * page is used (the alternatives pages have one), and otherwise there's no
+ * date at all: no date is better than a wrong one. */
 export function pageUpdated(href: string): string | undefined {
   const file = join('public', `${href}.md`);
   return fromGit(file) ?? fromCheckedOn(file);
+}
+
+/** When any of these files or folders last changed, for pages that aren't a
+ * Markdown file (the home, pricing and download pages). */
+export function filesUpdated(paths: string[]) {
+  return newest(paths.map(fromGit));
+}
+
+/** The latest of some `YYYY-MM-DD` dates, skipping missing ones. */
+export function newest(dates: (string | undefined)[]) {
+  return dates.filter((d): d is string => !!d).sort().at(-1);
 }
 
 /** "November 5, 2026", for the page. */
@@ -30,8 +42,12 @@ const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf8', st
 
 let fullHistory: boolean | undefined;
 function hasFullHistory() {
+  if (fullHistory !== undefined) return fullHistory;
   try {
-    fullHistory ??= git(['rev-parse', '--is-shallow-repository']) === 'false';
+    const shallow = () => git(['rev-parse', '--is-shallow-repository']) === 'true';
+    // Commits and trees only: enough for `git log -- <file>`.
+    if (shallow()) execFileSync('git', ['fetch', '--quiet', '--unshallow', '--filter=blob:none'], { stdio: 'ignore', timeout: 120_000 });
+    fullHistory = !shallow();
   } catch {
     fullHistory = false;
   }

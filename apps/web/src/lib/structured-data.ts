@@ -1,5 +1,5 @@
 import { FAQ } from '@/lib/faq';
-import { demo, links, site } from '@/lib/site';
+import { author, demo, links, site } from '@/lib/site';
 
 /** schema.org data for <JsonLd>, so search engines and agents read the
  * product, its price, the FAQ and the docs without parsing the layout. */
@@ -15,6 +15,29 @@ const publisher = {
   description: site.description,
   logo: { '@type': 'ImageObject', url: `${site.url}/apple-icon.png`, width: 180, height: 180 },
   sameAs: site.profiles,
+};
+
+/** Who makes dotsafe and writes the blog, with an `@id` like the Organization. */
+const person = {
+  '@type': 'Person',
+  '@id': `${author.url}/#person`,
+  name: author.name,
+  url: author.url,
+  sameAs: author.profiles,
+  worksFor: { '@id': publisher['@id'] },
+};
+
+/** The about page: dotsafe, and the person who makes it. */
+export const aboutData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'AboutPage', url: `${site.url}/about`, name: `About ${site.name}`, about: publisher, mainEntity: person },
+    { ...publisher, founder: { '@id': person['@id'] } },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [{ '@type': 'ListItem', position: 1, name: 'About', item: `${site.url}/about` }],
+    },
+  ],
 };
 
 /** dotsafe as a paid developer app, for the home and pricing pages. */
@@ -139,7 +162,7 @@ export function blogPostData({
         image: `${site.url}/og${href}.png`,
         encoding: { '@type': 'MediaObject', encodingFormat: 'text/markdown', contentUrl: `${url}.md` },
         about: { '@type': 'SoftwareApplication', name: site.name, url: site.url },
-        author: publisher,
+        author: person,
         publisher,
       },
       {

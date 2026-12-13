@@ -1,4 +1,5 @@
 ---
+import { author } from '@/lib/site';
 import { formatUpdated } from '@/lib/updated';
 
 /** The date line under a page's description. `date` is when it last changed
@@ -17,7 +18,16 @@ const changed = published ? (date && date > published ? date : undefined) : date
 {
   (published || changed) && (
     <p class="mt-3 text-sm text-ds-muted">
-      {published && <time datetime={published}>{formatUpdated(published)}</time>}
+      {published && (
+        <>
+          By{' '}
+          <a href="/about" rel="author" class="text-ds-fg hover:underline">
+            {author.name}
+          </a>
+          <span aria-hidden> · </span>
+          <time datetime={published}>{formatUpdated(published)}</time>
+        </>
+      )}
       {published && changed && <span aria-hidden> · </span>}
       {changed && (
         <>

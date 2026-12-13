@@ -1,5 +1,5 @@
 ---
-import { site } from '@/lib/site';
+import { author, site } from '@/lib/site';
 import { ogImage, type PageMeta } from '@/lib/seo';
 
 interface Props {
@@ -41,6 +41,9 @@ const imageAlt = meta.image?.alt ?? ogImage.alt;
 <meta property="og:image:height" content={String(ogImage.height)} />
 <meta property="og:image:alt" content={imageAlt} />
 <meta property="og:type" content={meta.article ? 'article' : 'website'} />
+{meta.article && <meta name="author" content={author.name} />}
+{meta.article && <meta property="article:author" content={author.url} />}
+{meta.article && <meta name="twitter:creator" content={author.x} />}
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />

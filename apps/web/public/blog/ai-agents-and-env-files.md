@@ -1,6 +1,6 @@
 # Your AI coding agent shouldn't read your .env
 
-> Coding agents need real API keys to run tests and dev servers. Letting them read .env files puts every key in their context. Here's how dotsafe lets agents use keys without seeing them, and where that stops working.
+> Coding agents need real API keys, and reading .env puts every key in their context. How dotsafe lets agents use keys without seeing them.
 
 Claude Code, Cursor and Codex are most useful when they can run your project: the test suite, a migration, the dev server. All of that needs keys. The easy way to give them keys is the `.env` file already sitting in the repo.
 

@@ -1,6 +1,6 @@
 # Best .env file alternatives in 2027
 
-> Seven ways to stop keeping secrets in a plain .env file: a local vault, encrypted files in git, references to a password manager and hosted services. Our pick is dotsafe, which takes secrets out of the repo entirely. With the command to run your app and to move an existing .env into each.
+> Seven ways to stop keeping secrets in a plain .env file, with the commands to switch. Our pick is dotsafe, which takes secrets out of the repo.
 
 A `.env` file is the simplest way to give an app its secrets, and the easiest to leak. It sits in plain text in your project, gets copied between machines over chat, slips into a commit, and is read by every tool and AI agent that can open files in the repo.
 
