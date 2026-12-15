@@ -1,36 +1,58 @@
 ---
-import { EncryptDemo } from '@/components/landing/EncryptDemo';
+import { Cloud, Code, Lock } from 'lucide-react';
+import { links } from '@/lib/site';
 import Reveal from '@/components/landing/Reveal.astro';
 import SectionHeading from '@/components/landing/SectionHeading.astro';
-import Wallpaper from '@/components/landing/Wallpaper.astro';
 
-const STEPS = [
-  { title: 'Sealed on your Mac', body: 'You save a value. dotsafe encrypts it with your key before it touches the disk.' },
-  { title: 'Stored as noise', body: 'Your folder, bucket or server holds only encrypted files. So does anyone who copies them.' },
-  { title: 'Opened on your devices', body: 'Your other Macs decrypt it with the same key, and Touch ID unlocks it day to day.' },
+const POINTS = [
+  { icon: Lock, title: 'Encrypted on your Mac', body: 'XChaCha20-Poly1305, with a key from your master password via Argon2id.' },
+  { icon: Cloud, title: 'Storage only sees ciphertext', body: "Names and values are sealed before they're written anywhere." },
+  { icon: Code, title: 'Open source', body: 'The app, CLI and vault format are on GitHub, MIT licensed.', href: links.github },
+];
+
+/** Two record files as they sit in storage (docs/vault-format.md). */
+const RECORDS = [
+  { version: 3, id: '9c1e4b7a-…', nonce: 'Q2m9xT0e…', ct: '8a4d39e6c7b205fade81…' },
+  { version: 2, id: 'f0b452e7-…', nonce: 'Lk4cR7pz…', ct: 'e07ca95d3c28fb16d4e0…' },
 ];
 ---
 
-<section id="security" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28">
-  <SectionHeading eyebrow="Security" title="Encrypted before it leaves your Mac.">
-    Your storage only ever holds noise, and there's no dotsafe server to break into.
-  </SectionHeading>
-  <Reveal class="mt-10 rounded-3xl border border-ds-line p-2">
-    <Wallpaper scene="meadow" class="px-4 py-12 sm:px-10 sm:py-20">
-      <EncryptDemo client:visible />
-    </Wallpaper>
+<section id="security" class="mx-auto grid max-w-6xl scroll-mt-20 items-center gap-10 px-4 pt-24 sm:px-6 sm:pt-32 md:grid-cols-2 md:gap-16">
+  <div>
+    <SectionHeading eyebrow="Security" title="We can't read your vault.">Nobody can.</SectionHeading>
+    <ul class="mt-8 flex flex-col gap-5">
+      {
+        POINTS.map((p, i) => (
+          <li>
+            <Reveal delay={i * 0.06} class="flex gap-3.5">
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-ds-shell">
+                <p.icon aria-hidden className="size-4" />
+              </span>
+              <div>
+                <p class="text-[15px] font-medium">
+                  {p.href ? <a href={p.href} class="hover:underline">{p.title}</a> : p.title}
+                </p>
+                <p class="mt-0.5 text-sm text-pretty text-ds-fg/65">{p.body}</p>
+              </div>
+            </Reveal>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+  <Reveal delay={0.1} class="min-w-0 rounded-3xl border border-ds-line p-2">
+    <div class="flex items-baseline justify-between gap-3 px-3 pt-2 pb-3">
+      <p class="truncate font-mono text-xs">iCloud Drive / dotsafe / records</p>
+      <p class="shrink-0 text-xs text-ds-muted">What your storage holds</p>
+    </div>
+    <div class="flex flex-col gap-4 overflow-hidden rounded-2xl bg-ds-code p-5 font-mono text-xs leading-6 text-ds-code-muted">
+      {
+        RECORDS.map((r, i) => (
+          <p class="seq break-all" style={{ '--i': i * 2 }}>
+            {`{ "format": "dotsafe-record", "version": ${r.version}, "id": "${r.id}", "epoch": 1, "sealed": { "nonce": "${r.nonce}", "ct": "`}<span class="text-ds-primary">{r.ct}</span>{'" } }'}
+          </p>
+        ))
+      }
+    </div>
   </Reveal>
-  <ol class="mt-10 grid gap-8 sm:grid-cols-3">
-    {
-      STEPS.map((step, i) => (
-        <li>
-          <Reveal delay={i * 0.08} class="border-t border-ds-line pt-5">
-            <p class="font-mono text-xs text-ds-muted tabular-nums">0{i + 1}</p>
-            <p class="mt-2 text-[15px] font-medium">{step.title}</p>
-            <p class="mt-1.5 text-sm text-pretty text-ds-muted">{step.body}</p>
-          </Reveal>
-        </li>
-      ))
-    }
-  </ol>
 </section>

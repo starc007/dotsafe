@@ -1,0 +1,60 @@
+---
+import { ArrowRight } from 'lucide-react';
+import { author } from '@/lib/site';
+import { BLOG, POSTS } from '@/lib/blog';
+import { docsContent } from '@/lib/docs-content';
+import { formatUpdated } from '@/lib/updated';
+
+/** Under a blog post: who wrote it, and the two posts after it (wrapping to
+ * the newest), so every post links on to others. */
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+const at = POSTS.findIndex((p) => p.slug === slug);
+const next = [1, 2]
+  .map((n) => POSTS[(at + n) % POSTS.length])
+  .filter((p) => p.slug !== slug)
+  .map((p) => ({ ...p, href: `${BLOG.href}/${p.slug}`, title: docsContent(`${BLOG.href}/${p.slug}`).title }));
+const initials = author.name
+  .split(' ')
+  .map((w) => w[0])
+  .join('');
+---
+
+<div class="mt-16 flex flex-col gap-10">
+  <a
+    href="/about"
+    rel="author"
+    class="group flex items-center gap-3.5 rounded-3xl border border-ds-line p-4 transition-colors duration-200 hover:border-ds-fg/20 sm:p-5"
+  >
+    <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-ds-shell text-sm font-medium text-ds-fg/70">
+      {initials}
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="block text-[15px] font-medium">{author.name}</span>
+      <span class="block text-sm text-pretty text-ds-muted">Makes dotsafe. Writes about secrets, agents and local-first tools.</span>
+    </span>
+    <ArrowRight aria-hidden className="size-4 shrink-0 text-ds-accent transition-transform duration-200 group-hover:translate-x-0.5" />
+  </a>
+  {
+    next.length > 0 && (
+      <nav aria-label="Keep reading">
+        <p class="text-[13px] font-medium text-ds-muted">Keep reading</p>
+        <ul class="mt-3 border-t border-ds-line">
+          {next.map((p) => (
+            <li class="border-b border-ds-line">
+              <a href={p.href} class="flex items-baseline justify-between gap-4 py-3.5 text-[15px] font-medium hover:underline">
+                {p.title}
+                <time datetime={p.published} class="shrink-0 text-[13px] font-normal text-ds-muted">
+                  {formatUpdated(p.published)}
+                </time>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )
+  }
+</div>

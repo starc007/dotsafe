@@ -1,6 +1,11 @@
 ---
+import { ArrowRight } from 'lucide-react';
 import Layout from '@/layouts/Layout.astro';
+import PageHeader from '@/components/PageHeader.astro';
 import DownloadOptions from '@/components/landing/DownloadOptions.astro';
+import Reveal from '@/components/landing/Reveal.astro';
+import { RELEASES } from '@/lib/changelog';
+import { PLATFORMS } from '@/lib/downloads';
 import { links } from '@/lib/site';
 
 const meta = {
@@ -9,22 +14,49 @@ const meta = {
   path: '/download',
   markdown: '/download.md',
 };
-const link = 'text-ds-fg underline decoration-ds-line underline-offset-2';
+const latest = RELEASES.find((r) => r.date);
+const link = 'text-ds-fg underline decoration-ds-line underline-offset-2 hover:decoration-current';
 ---
 
 <Layout meta={meta}>
-  <section class="mx-auto max-w-6xl px-4 pt-32 pb-24 sm:px-6 sm:pt-40">
-    <h1 class="max-w-2xl text-[28px] leading-[1.2] font-medium tracking-[-0.02em] text-balance sm:text-[36px]">
-      Download dotsafe. <span class="text-ds-muted">For macOS and Linux.</span>
-    </h1>
+  <section class="mx-auto max-w-4xl px-4 pt-32 pb-16 sm:px-6 sm:pt-40">
+    <PageHeader
+      center
+      eyebrow={latest ? `Download · v${latest.version}` : 'Download'}
+      title="Get dotsafe"
+      rest="for your machine"
+      description="The app and the CLI share one encrypted vault. The first screen asks for your license key."
+    />
     <div class="mt-12">
       <DownloadOptions />
     </div>
-    <p class="mt-8 text-sm text-ds-muted">
-      The first screen asks for your license key. <a href="/pricing" class={link}>Get a license</a>, read the <a
-        href="/docs/install"
-        class={link}>install guide</a
-      >, or see <a href={links.releases} class={link}>every release</a>.
-    </p>
+    <Reveal class="mt-14">
+      <div class="flex items-baseline justify-between gap-4">
+        <h2 class="text-xl font-medium tracking-[-0.02em]">Just the CLI</h2>
+        <a href={links.releases} class="group inline-flex items-center gap-1 text-sm text-ds-accent">
+          All releases
+          <ArrowRight aria-hidden className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+        </a>
+      </div>
+      <p class="mt-2 text-sm text-pretty text-ds-fg/70">
+        Each release also has the CLI on its own, signed and notarized on macOS. Unpack it and put{' '}
+        <code class="font-mono text-[13px]">dotsafe</code> on your <code class="font-mono text-[13px]">PATH</code>.
+      </p>
+      <ul class="mt-4 flex flex-col gap-1.5 rounded-2xl bg-ds-code p-5 font-mono text-[13px] leading-6 text-ds-code-fg">
+        {
+          PLATFORMS.map((p) => (
+            <li class="truncate">
+              <span class="text-ds-code-muted"># {p.name}: </span>
+              {p.cli}
+            </li>
+          ))
+        }
+      </ul>
+      <p class="mt-6 text-sm text-ds-muted">
+        Need a license? <a href="/pricing" class={link}>See pricing</a>. Setting up? Read the <a href="/docs/install" class={link}
+          >install guide</a
+        >.
+      </p>
+    </Reveal>
   </section>
 </Layout>

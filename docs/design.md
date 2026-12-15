@@ -57,7 +57,9 @@ Inter on both. Weights 400 and 500 only.
 - **Two-tone headings:** the claim in the foreground colour, then its
   continuation in muted at the same size, read as one sentence.
   ("Pay once, keep it. <span>One license for everything…</span>")
-- Page titles 28px, 36px from `sm`; section titles 22–24px; body 15px; UI 14px.
+- The home headline is 36px, 56px from `sm`. Page titles 32px, 44px from `sm`
+  (`PageHeader.astro`); section titles 26px, 32px from `sm`; body 15px; UI 14px.
+- Section and page labels above a title are deep lime (`text-ds-accent`).
 - Monospace (`ui-monospace`/SF Mono) for versions, commands and values.
 - Copy is short and active: "No variables yet", "Wrong password." No hype, no
   em dashes.
@@ -71,19 +73,23 @@ loads as a React island, as it nears the screen.
 
 | Scene | Look | Used for |
 |---|---|---|
-| `meadow` | cream, lime, sky (mesh) | Hero product shot, security demo |
-| `grove` | deep green swirls (warp) | Feature row, final call to action, the pricing plan |
-| `dune` | sand and lime (grain) | Feature row |
-| `tide` | sky, lime, teal (mesh) | Feature row, changelog |
-| `moss` | lime to near-black stripes (warp) | Feature row |
+| `meadow` | cream, lime, sky (mesh) | The app in the hero, release images |
+| `grove` | deep green swirls (warp) | The closing call to action |
+| `dune` | sand and lime (grain) | Spare |
+| `tide` | sky, lime, teal (mesh) | Spare |
+| `moss` | lime to near-black stripes (warp) | Spare |
+
+Smaller panels (the price, the macOS download, blog tiles, hub links) use a
+static lime gradient (`#f7fee7` to `#ecfccb`, with a `#d9f99d` glow) instead
+of a shader.
 
 - Each scene has a CSS gradient of the same colours underneath, so the frame
   never flashes empty before WebGL starts.
 - Shaders start once the page has loaded and gone idle, then fade in over the
   gradient, so they never slow the first paint. They only animate on screen,
   and hold still for reduced motion.
-- **Text on a shader** gets a dark scrim behind it (see `FinalCta.astro`,
-  `PricingPlans.astro`); the paint turns pale in places.
+- **Text on a shader** gets a dark scrim behind it (see `FinalCta.astro`);
+  the paint turns pale in places.
 - New scenes stay in the brand's greens, with sky, sand or teal as support.
 
 **In the app**, the screens before the vault opens (activate, setup, unlock,
@@ -95,10 +101,16 @@ between screens, and removes it when the vault opens.
 
 ## Layout
 
-- **Hero:** plain white, left-aligned two-tone headline, two buttons. The
-  product sits below it on a wallpaper, like a window on a desktop.
-- **Feature rows:** one wide row each, alternating sides. The claim on one
-  side, a live demo in a white window on a wallpaper on the other.
+- **Hero:** plain white, a centred two-tone headline under a "New" pill, two
+  buttons. Below it, the app drawn in HTML (`AppStage.astro`) on a wallpaper,
+  like a window on a desktop, with an agent's request arriving over its corner.
+- **Features:** a grid of cards (`FeatureCard.astro`), two wide and three
+  narrow. Each has its claim, then a small picture of the product in plain
+  HTML: a terminal, a list, a code field. Never a screenshot or a mock of
+  something the app doesn't do.
+- **Inner pages** open with `PageHeader.astro`: a lime label, a two-tone title
+  and one line under it. Every page ends with the dark green call to action
+  and the one-line footer.
 - **Cards** are border-only (`rounded-3xl`, `p-2`), never shadows or grey
   fills. Nested corners are concentric: inner radius = outer − padding
   (`rounded-3xl p-2` holds `rounded-2xl`).
@@ -111,19 +123,19 @@ between screens, and removes it when the vault opens.
 ## Motion
 
 - **Ease-out, short, nothing bouncy.** Website: `cubic-bezier(0.16, 1, 0.3, 1)`
-  (`--ease-ds` in `apps/web/src/styles/global.css`, `EASE` in
-  `apps/web/src/lib/motion.ts` for islands). App: `[0.22, 1, 0.36, 1]` at 150ms and 220ms
+  (`--ease-ds` in `apps/web/src/styles/global.css`). App: `[0.22, 1, 0.36, 1]` at 150ms and 220ms
   (`apps/desktop/src/lib/motion.ts`).
 - Content fades up 16px once as it scrolls in (`Reveal.astro`). The hero's
-  badge, buttons and product fade up as the page loads; its headline doesn't,
+  pill, copy, buttons and app fade up as the page loads; its headline doesn't,
   since it's the largest text on the page and a fade would delay when the page
-  counts as shown. Both are CSS, with no JavaScript framework involved;
-  `motion` runs only inside the animated demo islands.
+  counts as shown. Then the agent's request slides in over the app.
+- Inside a revealed card, children marked `.seq` step in one by one (`--i`
+  sets the order), a rotation bar fills and a device code types itself in.
+  All of it is CSS, with no JavaScript framework involved.
 - Closing mirrors opening. The FAQ grows its row from `0fr` to `1fr` while the
   answer fades in, and runs the same steps back.
 - Everything respects reduced motion: fades without movement in the CSS,
-  `MotionConfig reducedMotion="user"` in each animated island (`MotionRoot`),
-  `motion-reduce:` on CSS transitions, still shaders.
+  no typing or blinking, `motion-reduce:` on CSS transitions, still shaders.
 - The app runs in WebKit. Check fades and layered animation there, not only in
   Chromium (see AGENTS.md).
 

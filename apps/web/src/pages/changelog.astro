@@ -1,6 +1,8 @@
 ---
 import { Picture } from 'astro:assets';
+import { Rss } from 'lucide-react';
 import Layout from '@/layouts/Layout.astro';
+import PageHeader from '@/components/PageHeader.astro';
 import Reveal from '@/components/landing/Reveal.astro';
 import Wallpaper from '@/components/landing/Wallpaper.astro';
 import { RELEASES } from '@/lib/changelog';
@@ -14,47 +16,61 @@ const meta = {
 };
 
 const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const latest = RELEASES.find((r) => r.date)?.version;
 
-/** Releases as a timeline held together by space, not lines: the date and
- * version stay pinned on the left while the release scrolls past. */
+/** One row per release: the version and date pinned on the left while the
+ * notes scroll past on the right. */
 ---
 
 <Layout meta={meta}>
-  <section class="mx-auto max-w-6xl px-4 pt-32 pb-28 sm:px-6 sm:pt-40">
-    <h1 class="max-w-2xl text-[28px] leading-[1.2] font-medium tracking-[-0.02em] text-balance sm:text-[36px]">
-      Changelog <span class="text-ds-muted">New features, fixes and improvements in each release.</span>
-    </h1>
-    <ol class="mt-16 flex flex-col gap-24 sm:mt-24 sm:gap-32">
+  <section class="mx-auto max-w-5xl px-4 pt-32 pb-16 sm:px-6 sm:pt-40">
+    <PageHeader eyebrow="Changelog" title="What's new" rest="in dotsafe">
+      <a
+        href="/changelog.xml"
+        class="inline-flex h-9 w-fit items-center gap-2 rounded-full border border-ds-line px-4 text-sm transition-colors duration-200 hover:border-ds-fg/20"
+      >
+        <Rss aria-hidden className="size-3.5" />
+        RSS feed
+      </a>
+    </PageHeader>
+    <ol class="mt-14">
       {
         RELEASES.map((release) => (
-          <li id={`v${release.version}`} class="grid scroll-mt-28 gap-5 md:grid-cols-4 md:gap-10">
-            <div class="flex items-baseline gap-3 self-start md:sticky md:top-28 md:flex-col md:gap-1">
-              <p class="text-sm font-medium">
+          <li id={`v${release.version}`} class="grid scroll-mt-28 gap-4 border-t border-ds-line py-10 md:grid-cols-[12rem_1fr] md:gap-12">
+            <div class="flex items-center gap-3 self-start md:sticky md:top-28 md:flex-col md:items-start md:gap-2">
+              <p class="flex items-center gap-2 font-mono text-[13px] tabular-nums">
+                v{release.version}
+                {release.version === latest && (
+                  <span class="rounded-full bg-ds-primary px-2 py-0.5 font-sans text-[11px] font-medium text-ds-primary-fg">Latest</span>
+                )}
+              </p>
+              <p class="text-[13px] text-ds-muted">
                 {release.date ? <time datetime={release.date}>{dateFormat.format(new Date(release.date))}</time> : 'Upcoming'}
               </p>
-              <p class="font-mono text-xs text-ds-muted tabular-nums">v{release.version}</p>
             </div>
-            <Reveal class="md:col-span-3">
-              <h2 class="text-2xl leading-tight font-medium tracking-[-0.015em] text-balance sm:text-[28px]">{release.title}</h2>
-              {release.summary && <p class="mt-3 max-w-xl text-[15px] leading-relaxed text-pretty text-ds-muted">{release.summary}</p>}
+            <Reveal>
+              <h2 class="text-xl leading-tight font-medium tracking-[-0.02em] text-balance">{release.title}</h2>
+              {release.summary && <p class="mt-3 max-w-2xl text-[15px] leading-relaxed text-pretty">{release.summary}</p>}
               {release.image && (
-                <Wallpaper scene={release.scene ?? 'meadow'} class="mt-8 px-4 pt-8 sm:px-10 sm:pt-12">
-                  <div class="rounded-t-xl bg-white/40 p-1.5 pb-0 backdrop-blur-md">
-                    <Picture
-                      src={release.image.src}
-                      formats={['avif', 'webp']}
-                      widths={[480, 800, 1200, 1600]}
-                      sizes="(min-width: 1152px) 760px, calc(100vw - 72px)"
-                      alt={release.image.alt}
-                      class="h-auto w-full rounded-t-lg"
-                    />
-                  </div>
-                </Wallpaper>
+                <div class="mt-6 rounded-3xl border border-ds-line p-2">
+                  <Wallpaper scene={release.scene ?? 'meadow'} class="px-4 pt-8 sm:px-10 sm:pt-12">
+                    <div class="rounded-t-xl bg-white/40 p-1.5 pb-0 backdrop-blur-md">
+                      <Picture
+                        src={release.image.src}
+                        formats={['avif', 'webp']}
+                        widths={[480, 800, 1200, 1600]}
+                        sizes="(min-width: 1024px) 720px, calc(100vw - 72px)"
+                        alt={release.image.alt}
+                        class="h-auto w-full rounded-t-lg"
+                      />
+                    </div>
+                  </Wallpaper>
+                </div>
               )}
-              <ul class="mt-8 grid max-w-2xl gap-x-10 gap-y-4 text-sm leading-relaxed sm:grid-cols-2">
+              <ul class="mt-5 flex max-w-2xl flex-col gap-2.5 text-[15px] leading-relaxed text-ds-fg/70">
                 {release.changes.map((change) => (
                   <li class="flex gap-3 text-pretty">
-                    <span aria-hidden="true" class="mt-[8px] size-1.5 shrink-0 rounded-full bg-ds-primary" />
+                    <span aria-hidden="true" class="mt-[10px] size-1.5 shrink-0 rounded-full bg-ds-primary" />
                     {change}
                   </li>
                 ))}

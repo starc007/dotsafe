@@ -1,17 +1,29 @@
 ---
-import { ArrowUpRight } from 'lucide-react';
-import type { Section } from '@/lib/content-pages';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { cn } from '@/lib/cn';
+import { ALTERNATIVES, ROTATION, USE_CASES, type Section } from '@/lib/content-pages';
 import { BrandMark } from '@/components/BrandMark';
+import PageHeader from '@/components/PageHeader.astro';
 import FinalCta from '@/components/landing/FinalCta.astro';
+import Reveal from '@/components/landing/Reveal.astro';
 
 /** A hub page: every page of a section as a card, grouped, linking each one
- * so none is an orphan. Cards show the short label and blurb from
- * lib/content-pages.ts; the full title and description are on the page. */
+ * so none is an orphan, then the other two hubs. Cards show the short label
+ * and blurb from lib/content-pages.ts; the full title and description are on
+ * the page. */
 interface Props {
   section: Section;
 }
 
 const { section } = Astro.props;
+
+const HUBS = [
+  { section: ALTERNATIVES, name: 'Alternatives', blurb: 'Doppler, Infisical, 1Password, Vault and more' },
+  { section: USE_CASES, name: 'dotsafe for your stack', blurb: 'Claude Code, Cursor, Next.js, Vercel and more' },
+  { section: ROTATION, name: 'Rotate an API key', blurb: 'OpenAI, Cloudflare, AWS, Anthropic, Stripe' },
+];
+const eyebrow = { [ALTERNATIVES.href]: 'Alternatives', [USE_CASES.href]: 'Use cases', [ROTATION.href]: 'Key rotation' }[section.href];
+const others = HUBS.filter((h) => h.section.href !== section.href);
 
 /** "HashiCorp Vault" → "HV", "1Password" → "1P": a neutral mark instead of a
  * brand logo. */
@@ -21,43 +33,68 @@ function initials(label: string) {
 }
 ---
 
-<section class="mx-auto w-full max-w-5xl px-4 pt-32 pb-24 sm:px-6 sm:pt-40">
-  <h1 class="max-w-2xl text-[30px] leading-[1.15] font-medium tracking-[-0.025em] text-balance sm:text-[36px]">
-    {section.title}
-  </h1>
-  <p class="mt-3 max-w-2xl text-base leading-relaxed text-pretty text-ds-muted">{section.description}</p>
+<section class="mx-auto w-full max-w-6xl px-4 pt-32 pb-16 sm:px-6 sm:pt-40">
+  <PageHeader eyebrow={eyebrow ?? ''} title={section.title} description={section.description} />
   {
     section.groups.map((group) => (
       <div class="mt-12">
         <h2 class="text-sm font-medium text-ds-muted">{group.title}</h2>
         <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {group.items.map((item) => (
+          {group.items.map((item, i) => (
             <li>
-              <a
-                href={`${section.href}/${item.slug}`}
-                class="group relative flex h-full flex-col gap-4 rounded-2xl border border-ds-line p-4 transition-colors duration-200 hover:border-ds-fg/20 focus-visible:border-ds-fg/30 focus-visible:outline-none"
-              >
-                <div class="flex items-center gap-3">
-                  <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-ds-shell text-ds-fg/85">
-                    {item.logo ? (
-                      <BrandMark name={item.logo} />
-                    ) : (
-                      <span class="text-xs font-semibold tracking-tight uppercase">{initials(item.label)}</span>
-                    )}
-                  </span>
-                  <span class="min-w-0 truncate text-[15px] font-medium">{item.label}</span>
-                  <ArrowUpRight
-                    aria-hidden
-                    className="ml-auto size-4 shrink-0 -translate-x-1 translate-y-1 text-ds-muted opacity-0 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
-                  />
-                </div>
-                <p class="line-clamp-2 text-sm leading-snug text-pretty text-ds-muted">{item.blurb}</p>
-              </a>
+              <Reveal delay={(i % 3) * 0.05} class="h-full">
+                <a
+                  href={`${section.href}/${item.slug}`}
+                  class="group flex h-full flex-col gap-4 rounded-3xl border border-ds-line p-5 transition-colors duration-200 hover:border-ds-fg/20 focus-visible:border-ds-fg/30 focus-visible:outline-none"
+                >
+                  <div class="flex items-center gap-3">
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-ds-shell text-ds-fg/85">
+                      {item.logo ? (
+                        <BrandMark name={item.logo} />
+                      ) : (
+                        <span class="text-xs font-semibold tracking-tight uppercase">{initials(item.label)}</span>
+                      )}
+                    </span>
+                    <span class="min-w-0 truncate text-[15px] font-medium">{item.label}</span>
+                    <ArrowUpRight
+                      aria-hidden
+                      className="ml-auto size-4 shrink-0 text-ds-muted transition-[color,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ds-fg motion-reduce:transition-none"
+                    />
+                  </div>
+                  <p class="line-clamp-2 text-sm leading-snug text-pretty text-ds-fg/65">{item.blurb}</p>
+                </a>
+              </Reveal>
             </li>
           ))}
         </ul>
       </div>
     ))
   }
+  <ul class="mt-14 grid gap-3 md:grid-cols-2">
+    {
+      others.map((hub, i) => (
+        <li>
+          <a
+            href={hub.section.href}
+            class={cn(
+              'group flex items-center justify-between gap-4 rounded-3xl px-6 py-5 transition-colors duration-200',
+              i === 0
+                ? 'bg-[linear-gradient(180deg,#f7fee7,#ecfccb)] hover:bg-[linear-gradient(180deg,#ecfccb,#d9f99d)]'
+                : 'border border-ds-line hover:border-ds-fg/20',
+            )}
+          >
+            <span>
+              <span class={cn('block text-base font-medium', i === 0 && 'text-ds-primary-fg')}>{hub.name}</span>
+              <span class={cn('block text-sm', i === 0 ? 'text-ds-accent' : 'text-ds-muted')}>{hub.blurb}</span>
+            </span>
+            <ArrowRight
+              aria-hidden
+              className={cn('size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5', i === 0 ? 'text-ds-accent' : 'text-ds-muted')}
+            />
+          </a>
+        </li>
+      ))
+    }
+  </ul>
 </section>
 <FinalCta />

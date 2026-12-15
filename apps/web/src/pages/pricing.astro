@@ -1,9 +1,11 @@
 ---
 import Layout from '@/layouts/Layout.astro';
+import PageHeader from '@/components/PageHeader.astro';
 import Faq from '@/components/landing/Faq.astro';
 import FinalCta from '@/components/landing/FinalCta.astro';
 import { JsonLd } from '@/components/landing/JsonLd';
 import PricingPlans from '@/components/landing/PricingPlans.astro';
+import { links } from '@/lib/site';
 import { faqData, pricingData } from '@/lib/structured-data';
 
 const meta = {
@@ -12,19 +14,27 @@ const meta = {
   path: '/pricing',
   markdown: '/pricing.md',
 };
+const TRUST = ['License key by email', 'Move it to a new Mac any time', 'Never locks you out of your secrets'];
 ---
 
 <Layout meta={meta}>
   <JsonLd data={pricingData} />
   <JsonLd data={faqData} />
   <section class="mx-auto max-w-6xl px-4 pt-32 sm:px-6 sm:pt-40">
-    <h1 class="max-w-2xl text-[28px] leading-[1.2] font-medium tracking-[-0.02em] text-balance sm:text-[36px]">
-      Pay once, keep it. <span class="text-ds-muted">One license for everything.</span>
-    </h1>
+    <PageHeader
+      center
+      eyebrow="Pricing"
+      title="Pay once, keep it."
+      rest="One license for everything dotsafe does."
+      description="No seats, no subscription, no free tier that turns into a bill."
+    />
     <div class="mt-12">
       <PricingPlans />
     </div>
+    <ul class="mt-6 flex flex-wrap justify-center gap-x-8 gap-y-2 text-[13px] text-ds-muted">
+      {TRUST.map((t) => <li>{t}</li>)}
+    </ul>
   </section>
   <Faq />
-  <FinalCta />
+  <FinalCta second={{ label: 'Read the docs', href: links.docs }} />
 </Layout>

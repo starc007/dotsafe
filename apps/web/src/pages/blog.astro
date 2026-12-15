@@ -1,31 +1,86 @@
 ---
 import Layout from '@/layouts/Layout.astro';
+import PageHeader from '@/components/PageHeader.astro';
 import FinalCta from '@/components/landing/FinalCta.astro';
-import { BLOG, POSTS } from '@/lib/blog';
+import Reveal from '@/components/landing/Reveal.astro';
+import { author } from '@/lib/site';
+import { BLOG, FEATURED, POSTS } from '@/lib/blog';
 import { docsContent } from '@/lib/docs-content';
 import { formatUpdated } from '@/lib/updated';
 
-/** Every post, newest first: date, title and description, each a link. */
+/** The featured post in a wide card, then every other post as a card, newest first. */
 const posts = POSTS.map((post) => ({ ...post, href: `${BLOG.href}/${post.slug}`, ...docsContent(`${BLOG.href}/${post.slug}`) }));
+const featured = posts.find((p) => p.slug === FEATURED);
+const rest = posts.filter((p) => p !== featured);
+const KIND = { guide: 'Guide', comparison: 'Comparison' };
+
+/** Each card's tile gets one of a few soft tints, in turn. */
+const TINTS = [
+  'bg-[radial-gradient(100%_100%_at_100%_0%,#bae6fd,transparent_60%)]',
+  'bg-[radial-gradient(100%_100%_at_0%_0%,#d9f99d,transparent_60%)]',
+  'bg-[radial-gradient(90%_90%_at_50%_0%,#ecfccb,transparent_70%)]',
+  'bg-[radial-gradient(100%_100%_at_0%_100%,#d9f99d,transparent_60%)]',
+  'bg-[radial-gradient(100%_100%_at_100%_100%,#bae6fd,transparent_60%)]',
+];
 ---
 
 <Layout meta={{ title: BLOG.title, description: BLOG.description, path: BLOG.href, markdown: `${BLOG.href}.md`, blogFeed: true }}>
-  <section class="mx-auto w-full max-w-2xl px-4 pt-32 pb-24 sm:px-6 sm:pt-40">
-    <h1 class="text-[30px] leading-[1.15] font-medium tracking-[-0.025em] sm:text-[36px]">{BLOG.title}</h1>
-    <p class="mt-3 text-base leading-relaxed text-pretty text-ds-muted">{BLOG.description}</p>
-    <ol class="mt-12 flex flex-col">
+  <section class="mx-auto max-w-6xl px-4 pt-32 pb-16 sm:px-6 sm:pt-40">
+    <PageHeader eyebrow="Blog" title="Notes on secrets," rest="agents and keeping keys local" description={BLOG.description} />
+    {
+      featured && (
+        <Reveal class="mt-12">
+          <a
+            href={featured.href}
+            class="group grid gap-2 rounded-[28px] border border-ds-line p-2 transition-colors duration-200 hover:border-ds-fg/20 md:grid-cols-[1.15fr_1fr]"
+          >
+            <div
+              aria-hidden="true"
+              class="flex min-h-64 items-end rounded-[20px] bg-[radial-gradient(120%_100%_at_0%_0%,#d9f99d,transparent_60%),radial-gradient(90%_80%_at_100%_10%,#bae6fd,transparent_60%),linear-gradient(180deg,#f7fee7,#ecfccb)] p-5 sm:p-8"
+            >
+              <div class="w-full rounded-2xl border border-black/[0.06] bg-white p-4 font-mono text-xs leading-6 text-ds-fg/70">
+                <p><span class="text-ds-muted">$</span> cat .env</p>
+                <p class="text-ds-muted">cat: .env: No such file or directory</p>
+                <p><span class="text-ds-muted">$</span> dotsafe run -- bun dev</p>
+                <p class="text-ds-accent">Listening on http://localhost:3000</p>
+              </div>
+            </div>
+            <div class="flex flex-col justify-between gap-8 p-4 sm:p-6">
+              <div>
+                <p class="text-[13px] font-medium text-ds-accent">{KIND[featured.kind]} · Featured</p>
+                <h2 class="mt-3 text-2xl leading-tight font-medium tracking-[-0.025em] text-balance group-hover:underline sm:text-[28px]">
+                  {featured.title}
+                </h2>
+                <p class="mt-3 text-[15px] leading-relaxed text-pretty text-ds-fg/70">{featured.description}</p>
+              </div>
+              <p class="text-[13px] text-ds-muted">
+                {author.name} · <time datetime={featured.published}>{formatUpdated(featured.published)}</time>
+              </p>
+            </div>
+          </a>
+        </Reveal>
+      )
+    }
+    <ol class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {
-        posts.map((post) => (
-          <li class="border-t border-ds-line first:border-t-0">
-            <a href={post.href} class="group block py-6 focus-visible:outline-none">
-              <time datetime={post.published} class="text-sm text-ds-muted">
-                {formatUpdated(post.published)}
-              </time>
-              <h2 class="mt-1.5 text-lg font-medium tracking-[-0.01em] text-balance group-hover:underline group-focus-visible:underline">
-                {post.title}
-              </h2>
-              <p class="mt-1.5 text-sm leading-relaxed text-pretty text-ds-muted">{post.description}</p>
-            </a>
+        rest.map((post, i) => (
+          <li>
+            <Reveal delay={(i % 3) * 0.06} class="h-full">
+              <a
+                href={post.href}
+                class="group flex h-full flex-col gap-2 rounded-3xl border border-ds-line p-2 transition-colors duration-200 hover:border-ds-fg/20"
+              >
+                <div class={`flex h-40 items-end rounded-2xl bg-ds-shell p-5 ${TINTS[i % TINTS.length]}`}>
+                  <h2 class="text-lg leading-snug font-medium tracking-[-0.02em] text-balance group-hover:underline">{post.title}</h2>
+                </div>
+                <div class="flex flex-1 flex-col justify-between gap-3 px-3 pt-2 pb-3">
+                  <p class="line-clamp-2 text-sm leading-relaxed text-pretty text-ds-fg/70">{post.description}</p>
+                  <p class="text-xs text-ds-muted">
+                    {KIND[post.kind]} · <time datetime={post.published}>{formatUpdated(post.published)}</time>
+                  </p>
+                </div>
+              </a>
+            </Reveal>
           </li>
         ))
       }
