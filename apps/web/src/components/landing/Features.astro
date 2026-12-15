@@ -1,37 +1,170 @@
 ---
-import { links } from '@/lib/site';
-import { AgentDemo } from '@/components/landing/AgentDemo';
-import FeatureRow from '@/components/landing/FeatureRow.astro';
-import { OpenSourceDemo } from '@/components/landing/OpenSourceDemo';
-import { RotationDemo } from '@/components/landing/RotationDemo';
+import { ArrowDown, Check } from 'lucide-react';
+import FeatureCard from '@/components/landing/FeatureCard.astro';
 import SectionHeading from '@/components/landing/SectionHeading.astro';
-import { TerminalDemo } from '@/components/landing/TerminalDemo';
+
+const step = (i: number) => ({ '--i': i });
+
+const TERMINAL = [
+  { text: '$ bun test webhooks', tone: 'cmd' },
+  { text: 'connecting to stripe with ', tag: '[dotsafe:STRIPE_SECRET_KEY]', tone: 'dim' },
+  { text: 'database ', tag: '[dotsafe:DATABASE_URL]', tone: 'dim' },
+  { text: 'charge.succeeded handled', after: ' (42ms)', tone: 'ok' },
+  { text: 'invoice.paid handled', after: ' (38ms)', tone: 'ok' },
+  { text: '14 passed', tone: 'ok' },
+];
+
+const PUSHES = [
+  { target: 'Vercel · my-api', status: 'Pushed' },
+  { target: 'Cloudflare Workers · edge', status: 'Pushed' },
+  { target: 'Fly.io · worker', status: 'Pushed' },
+  { target: 'Old key', status: 'Revoked' },
+];
+
+const SHARES = [
+  { name: 'github-actions', status: 'Up to date' },
+  { name: 'prod-box', status: 'Lease ends in 6d' },
+  { name: 'staging-runner', status: 'Syncing', live: true },
+];
 ---
 
-<section id="features" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28">
-  <SectionHeading eyebrow="Features" title="One vault for every key.">
-    In the app and in your terminal, with secrets that rotate in one place and agents that never see them.
+<section id="features" class="mx-auto max-w-6xl scroll-mt-20 px-4 pt-24 sm:px-6 sm:pt-32">
+  <SectionHeading eyebrow="Features" title="Everything a key needs.">
+    One vault for your projects, your machines and your agents.
   </SectionHeading>
-  <div class="mt-10 flex flex-col gap-4">
-    <FeatureRow scene="grove" title="One secret, linked everywhere.">
-      Link a key into every environment that uses it. Rotate it once, through OpenAI, Cloudflare or AWS, and every
-      project picks up the new value.
-      <RotationDemo slot="demo" client:visible />
-    </FeatureRow>
-    <FeatureRow scene="dune" flip title="Agents never see the values.">
-      A secret manager built for AI agents. Claude Code, Cursor and Codex run commands with your secrets after you
-      approve them with Touch ID, and what they read back has the values taken out.
-      <AgentDemo slot="demo" client:visible />
-    </FeatureRow>
-    <FeatureRow scene="tide" bare title="A CLI for your terminal." href={links.docs} more="about the dotsafe CLI">
-      Replace your .env files: run anything with your variables, catch keys before you commit, or import from
-      Doppler, Infisical and 1Password.
-      <TerminalDemo slot="demo" client:visible />
-    </FeatureRow>
-    <FeatureRow scene="moss" flip title="Open source, nothing to trust." href={links.github} more="about dotsafe's source code on GitHub">
-      An open source secret manager under the MIT license: read every line. Your vault is encrypted before it leaves
-      your Mac, and there's no dotsafe server holding it.
-      <OpenSourceDemo slot="demo" client:visible />
-    </FeatureRow>
+  <div class="mt-10 grid gap-3 md:grid-cols-3">
+    <FeatureCard
+      class="md:col-span-2"
+      title="Agents run with your keys"
+      body="Claude Code, Cursor and any MCP agent run commands you approve. Output comes back with every value redacted."
+    >
+      <div class="flex flex-col gap-1.5 rounded-2xl bg-ds-code p-5 font-mono text-xs leading-5 text-ds-code-fg sm:text-[13px]">
+        {
+          TERMINAL.map((line, i) => (
+            <p class="seq truncate" style={step(i)}>
+              {line.tone === 'ok' && <Check className="mr-2 inline size-3.5 text-ds-primary" />}
+              <span class={line.tone === 'dim' ? 'text-ds-code-muted' : undefined}>{line.text}</span>
+              {line.tag && <span class="text-ds-primary">{line.tag}</span>}
+              {line.after && <span class="text-ds-code-muted">{line.after}</span>}
+            </p>
+          ))
+        }
+      </div>
+    </FeatureCard>
+
+    <FeatureCard
+      delay={0.06}
+      title="Keys that never reach the process"
+      body="OpenAI and Anthropic calls go through a local proxy that adds the key on the way out."
+    >
+      <div class="flex flex-col items-stretch gap-1.5 rounded-2xl border border-ds-line p-4 font-mono text-xs">
+        <p class="seq flex justify-between rounded-xl border border-ds-line px-3.5 py-2.5" style={step(0)}>
+          your script <span class="font-sans text-ds-muted">no key</span>
+        </p>
+        <span class="seq mx-auto" style={step(1)}><ArrowDown className="size-3.5 text-ds-muted" /></span>
+        <p class="seq flex justify-between gap-2 rounded-xl bg-ds-primary px-3.5 py-2.5 text-ds-primary-fg" style={step(2)}>
+          dotsafe proxy <span class="truncate">+ OPENAI_API_KEY</span>
+        </p>
+        <span class="seq mx-auto" style={step(3)}><ArrowDown className="size-3.5 text-ds-muted" /></span>
+        <p class="seq flex justify-between rounded-xl border border-ds-line px-3.5 py-2.5" style={step(4)}>
+          api.openai.com <span class="font-sans text-ds-muted">HTTPS</span>
+        </p>
+      </div>
+    </FeatureCard>
+
+    <FeatureCard title="Rotate once, everywhere" body="Roll a key through OpenAI, Cloudflare or AWS and push it to every deploy.">
+      <div class="rounded-2xl border border-ds-line p-4 text-xs">
+        <div class="flex items-center justify-between font-mono">
+          OPENAI_API_KEY
+          <span class="seq rounded-full bg-ds-primary px-2 py-0.5 font-sans font-medium text-ds-primary-fg" style={step(5)}>Rotated</span>
+        </div>
+        <div class="mt-3 h-1 overflow-hidden rounded-full bg-neutral-100">
+          <div class="rotate-bar h-full rounded-full bg-ds-primary"></div>
+        </div>
+        <ul class="mt-3 flex flex-col gap-2">
+          {
+            PUSHES.map((p, i) => (
+              <li class="flex justify-between gap-2">
+                <span class="truncate text-ds-fg/70">{p.target}</span>
+                <span class={`seq ${p.status === 'Pushed' ? 'text-ds-accent' : 'text-ds-muted'}`} style={step(i + 1)}>
+                  {p.status}
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </FeatureCard>
+
+    <FeatureCard
+      delay={0.06}
+      title="On every machine, offline"
+      body="Each device keeps an encrypted copy. Unlock with Touch ID, add a Mac with a code."
+    >
+      <div class="flex flex-col items-center gap-3 rounded-2xl border border-ds-line px-4 py-6 text-xs">
+        <p class="text-ds-muted">Enter the code from your other Mac</p>
+        <p class="flex w-full items-center rounded-full border border-ds-primary px-4 py-2.5 font-mono text-[13px]">
+          <span class="type-in overflow-hidden whitespace-nowrap">7K2Q-9XMA-H4TD-RW3B</span>
+          <span class="caret ml-px h-4 w-px bg-ds-fg"></span>
+        </p>
+        <p class="text-ds-muted">Works once, for ten minutes</p>
+      </div>
+    </FeatureCard>
+
+    <FeatureCard
+      delay={0.12}
+      title="Share with a server"
+      body="Give CI or a box a sealed, read-only snapshot with a lease. Revoke it any time."
+    >
+      <ul class="flex flex-col gap-1.5 rounded-2xl border border-ds-line p-2.5 text-xs">
+        {
+          SHARES.map((s, i) => (
+            <li class="seq flex items-center justify-between rounded-xl border border-ds-line px-3.5 py-2.5" style={step(i)}>
+              <span class="font-medium">{s.name}</span>
+              <span class={`flex items-center gap-1.5 ${s.live ? 'text-ds-accent' : 'text-ds-fg/65'}`}>
+                {s.live && <span class="size-1.5 animate-pulse rounded-full bg-ds-primary" />}
+                {s.status}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </FeatureCard>
   </div>
 </section>
+
+<style>
+  /* The rotation fills its bar as the pushes land, and the device code types
+     itself in, once the card is in view. */
+  .rotate-bar {
+    width: 100%;
+    transition: width 1.2s var(--ease-ds) 0.3s;
+  }
+  :global(.js [data-reveal]:not([data-shown])) .rotate-bar {
+    width: 0;
+  }
+  .type-in {
+    max-width: 19ch;
+    transition: max-width 1.4s steps(19) 0.4s;
+  }
+  :global(.js [data-reveal]:not([data-shown])) .type-in {
+    max-width: 0;
+  }
+  .caret {
+    animation: caret-blink 1s steps(1) infinite;
+  }
+  @keyframes caret-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rotate-bar,
+    .type-in {
+      transition: none;
+    }
+    .caret {
+      animation: none;
+    }
+  }
+</style>

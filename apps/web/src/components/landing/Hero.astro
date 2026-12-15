@@ -1,60 +1,47 @@
 ---
-import { Picture } from 'astro:assets';
-import { ArrowRight, Download } from 'lucide-react';
-import appShot from '@/assets/app.png';
+import { ArrowRight, ChevronRight, Download } from 'lucide-react';
 import { links } from '@/lib/site';
 import ButtonLink from '@/components/landing/ButtonLink.astro';
-import NotYcBadge from '@/components/landing/NotYcBadge.astro';
-import Wallpaper from '@/components/landing/Wallpaper.astro';
+import AppStage from '@/components/landing/AppStage.astro';
 
-/** Plain white headline; the colour lives in the frame around the product
- * below. The headline is there from the first paint (it's the page's largest
- * text, so a fade would hold back when the page counts as shown); the badge,
- * the buttons and then the product fade up around it. */
+/** The headline is there from the first paint (it's the page's largest text,
+ * so a fade would hold back when the page counts as shown); the pill, the
+ * copy, the buttons and then the app fade up around it. */
 const step = (i: number) => ({ '--delay': `${i * 0.08}s` });
 ---
 
-<section>
-  <div class="mx-auto max-w-6xl px-4 pt-32 sm:px-6 sm:pt-40">
-    <div class="fade-up mb-6" style={step(0)}>
-      <NotYcBadge />
-    </div>
-    <h1 class="max-w-2xl text-[28px] leading-[1.2] font-medium tracking-[-0.02em] text-balance sm:text-[36px]">
-      Secrets that never leave your Mac.{' '}
-      <span class="text-ds-muted">
-        The open source secret manager for developers and their AI agents, synced through storage you already own.
-      </span>
+<section class="px-4 sm:px-6">
+  <div class="mx-auto flex max-w-2xl flex-col items-center pt-32 text-center sm:pt-40">
+    <a
+      href="/changelog#v0.2.0"
+      class="fade-up group inline-flex items-center gap-2 rounded-full border border-ds-line py-1 pr-3 pl-1 text-[13px] text-ds-fg/70 transition-colors duration-200 hover:border-ds-fg/20"
+      style={step(0)}
+    >
+      <span class="rounded-full bg-ds-primary px-2 py-0.5 text-xs font-medium text-ds-primary-fg">New</span>
+      Shares for CI and servers
+      <ChevronRight aria-hidden className="size-3.5 text-ds-muted transition-transform duration-200 group-hover:translate-x-0.5" />
+    </a>
+    <h1 class="mt-6 text-[36px] leading-[1.15] font-medium tracking-[-0.035em] text-balance sm:text-[56px] sm:leading-[1.1]">
+      Secrets your agents can use, <span class="text-ds-muted">but never see</span>
     </h1>
-    <div class="fade-up mt-8 flex flex-wrap items-center gap-2.5" style={step(1)}>
-      <ButtonLink href={links.download} variant="primary">
-        Download for macOS
+    <p class="fade-up mt-5 max-w-xl text-[15px] leading-relaxed text-pretty text-ds-fg/70 sm:text-[17px]" style={step(1)}>
+      An encrypted vault for your .env files and API keys. It lives on your Mac, syncs through storage you own, and lets
+      Claude Code and Cursor run with your keys after you approve.
+    </p>
+    <div class="fade-up mt-8 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row" style={step(2)}>
+      <ButtonLink href={links.download} variant="primary" class="h-11 px-6">
         <Download aria-hidden />
+        Download for macOS
       </ButtonLink>
-      <ButtonLink href={links.docs} variant="outline">
+      <ButtonLink href={links.docs} class="h-11 px-6">
         Read the docs
         <ArrowRight aria-hidden />
       </ButtonLink>
-      <ButtonLink href={links.linux} variant="ghost" class="px-3">Also on Linux</ButtonLink>
     </div>
+    <p class="fade-up mt-4 text-[13px] text-ds-muted" style={step(3)}>
+      Also on <a href={links.linux} class="underline decoration-ds-line underline-offset-2 hover:text-ds-fg">Linux</a> ·
+      Open source, MIT
+    </p>
   </div>
-  <!-- The real app, set on a painted wallpaper like a window on a desktop. -->
-  <div
-    class="fade-up mx-auto mt-14 max-w-6xl px-4 sm:mt-16 sm:px-6"
-    style={{ '--rise': '24px', '--duration': '0.9s', '--delay': '0.25s' }}
-  >
-    <Wallpaper scene="meadow" class="px-4 pt-10 sm:px-12 sm:pt-16 md:px-20 md:pt-20">
-      <div class="rounded-t-xl bg-white/40 p-1.5 pb-0 backdrop-blur-md sm:p-2 sm:pb-0">
-        <Picture
-          src={appShot}
-          formats={['avif', 'webp']}
-          widths={[480, 800, 1200, 1600, 2080]}
-          sizes="(min-width: 1152px) 928px, calc(100vw - 80px)"
-          alt="The dotsafe app: a project's variables, with a secret linked across environments"
-          loading="eager"
-          fetchpriority="high"
-          class="h-auto w-full rounded-t-lg"
-        />
-      </div>
-    </Wallpaper>
-  </div>
+  <AppStage />
 </section>

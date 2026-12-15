@@ -4,25 +4,37 @@ import { links } from '@/lib/site';
 import ButtonLink from '@/components/landing/ButtonLink.astro';
 import Reveal from '@/components/landing/Reveal.astro';
 import Wallpaper from '@/components/landing/Wallpaper.astro';
+
+/** The closing call to action on a dark green painting. `second` is the
+ * outline button: pricing by default, the docs on the pricing page. */
+interface Props {
+  second?: { label: string; href: string };
+}
+
+const { second = { label: 'See pricing', href: '/pricing' } } = Astro.props;
 ---
 
-<section class="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+<section class="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-6">
   <Reveal>
-    <Wallpaper scene="grove" class="flex flex-col items-center px-6 py-20 text-center sm:py-28">
-      <!-- A soft dark pool behind the copy, so white text holds wherever the paint turns pale. -->
-      <div aria-hidden="true" class="absolute inset-0 bg-[radial-gradient(ellipse_50%_60%_at_center,rgb(26_46_5/0.7),transparent)]"></div>
-      <h2 class="relative max-w-md text-[26px] leading-[1.2] font-medium tracking-[-0.015em] text-balance text-white sm:text-[32px]">
-        Keep your secrets yours.
-      </h2>
-      <p class="relative mt-3 max-w-sm text-[15px] text-pretty text-white/80">
-        Set up a vault in a minute and bring your .env files with you.
-      </p>
-      <div class="relative mt-8 flex flex-wrap justify-center gap-2.5">
-        <ButtonLink href={links.download} variant="primary">
-          Download for macOS
-          <Download aria-hidden />
-        </ButtonLink>
-        <ButtonLink href={links.docs}>Read the docs</ButtonLink>
+    <Wallpaper scene="grove" class="rounded-3xl">
+      <!-- Darkens the paint on the left, so the white copy holds where it turns pale. -->
+      <div aria-hidden="true" class="absolute inset-0 bg-[linear-gradient(100deg,rgb(26_46_5/0.85),rgb(26_46_5/0.35))]"></div>
+      <div class="relative flex flex-col gap-8 px-6 py-10 sm:px-14 sm:py-14 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h2 class="text-[26px] leading-[1.2] font-medium tracking-[-0.02em] text-balance text-white sm:text-[32px]">
+            Delete your .env file.
+          </h2>
+          <p class="mt-2 text-[15px] text-pretty text-lime-300">Your secrets, on your Mac. Your agents, on a short leash.</p>
+        </div>
+        <div class="flex flex-col gap-2.5 sm:flex-row">
+          <ButtonLink href={links.download} variant="primary">
+            Download for macOS
+            <Download aria-hidden />
+          </ButtonLink>
+          <ButtonLink href={second.href} class="border-white/25 bg-transparent text-white hover:border-white/50">
+            {second.label}
+          </ButtonLink>
+        </div>
       </div>
     </Wallpaper>
   </Reveal>

@@ -1,24 +1,29 @@
 ---
 import Layout from '@/layouts/Layout.astro';
 import DemoVideo from '@/components/landing/DemoVideo.astro';
-import Faq from '@/components/landing/Faq.astro';
 import Features from '@/components/landing/Features.astro';
 import FinalCta from '@/components/landing/FinalCta.astro';
 import Hero from '@/components/landing/Hero.astro';
 import { JsonLd } from '@/components/landing/JsonLd';
+import PricingPlans from '@/components/landing/PricingPlans.astro';
+import SectionHeading from '@/components/landing/SectionHeading.astro';
 import Security from '@/components/landing/Security.astro';
 import StorageStrip from '@/components/landing/StorageStrip.astro';
-import { faqData, homeData } from '@/lib/structured-data';
+import { homeData } from '@/lib/structured-data';
 ---
 
 <Layout meta={{ path: '/', markdown: '/index.md', feed: true }}>
   <JsonLd data={homeData} />
-  <JsonLd data={faqData} />
   <Hero />
   <StorageStrip />
-  <DemoVideo />
   <Features />
+  <DemoVideo />
   <Security />
-  <Faq />
+  <section id="pricing" class="mx-auto max-w-6xl scroll-mt-20 px-4 pt-24 pb-16 sm:px-6 sm:pt-32">
+    <SectionHeading eyebrow="Pricing" title="Pay once, keep it." center>No seats, no subscription.</SectionHeading>
+    <div class="mt-10">
+      <PricingPlans />
+    </div>
+  </section>
   <FinalCta />
 </Layout>

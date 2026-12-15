@@ -1,6 +1,7 @@
 ---
 import Layout from '@/layouts/Layout.astro';
 import MarkdownPage from '@/components/MarkdownPage.astro';
+import PostEnd from '@/components/PostEnd.astro';
 import { BLOG, POSTS, postImagePath } from '@/lib/blog';
 import { docsContent } from '@/lib/docs-content';
 
@@ -16,5 +17,7 @@ const image = { path: postImagePath(Astro.params.slug), alt: `${title}, on the d
 ---
 
 <Layout meta={{ title, description, path: href, markdown: `${href}.md`, blogFeed: true, image, article: true }}>
-  <MarkdownPage href={href} eyebrow="Blog" section={{ name: 'Blog', href: BLOG.href }} published={published} cta />
+  <MarkdownPage href={href} eyebrow="Blog" section={{ name: 'Blog', href: BLOG.href }} published={published} cta>
+    <PostEnd slug={Astro.params.slug} />
+  </MarkdownPage>
 </Layout>

@@ -1,0 +1,140 @@
+---
+import { Bot, Fingerprint } from 'lucide-react';
+import { cn } from '@/lib/cn';
+import Wallpaper from '@/components/landing/Wallpaper.astro';
+
+/** The app drawn in HTML on a painted wallpaper, with an agent's request
+ * arriving on top. It's a picture of the app, not the app: nothing here is
+ * interactive, so it's hidden from screen readers and described once. */
+const PROJECTS = ['marketing-site', 'my-api', 'mobile-app'];
+const SHARED = ['Secrets', 'Agent activity', 'Shares'];
+const ROWS: { key: string; value: string; kind: 'hidden' | 'shown' | 'ref'; tag?: string }[] = [
+  { key: 'DATABASE_URL', value: '••••••••••••••••', kind: 'hidden' },
+  { key: 'STRIPE_SECRET_KEY', value: '••••••••••••••••', kind: 'hidden', tag: 'Linked' },
+  { key: 'OPENAI_API_KEY', value: 'sk-proj-8Hq2…f41c', kind: 'shown', tag: 'Rotate in 3d' },
+  { key: 'RESEND_API_KEY', value: '••••••••••••••••', kind: 'hidden' },
+  { key: 'API_URL', value: '${{ BASE_URL }}/v1', kind: 'ref' },
+];
+---
+
+<div
+  class="fade-up mx-auto mt-14 max-w-6xl sm:mt-16"
+  style={{ '--rise': '24px', '--duration': '0.9s', '--delay': '0.3s' }}
+  role="img"
+  aria-label="The dotsafe app showing a project's variables, with Claude Code asking to run bun test webhooks using two of them"
+>
+  <Wallpaper scene="meadow" class="rounded-3xl px-3 pt-8 pb-3 sm:px-10 sm:pt-12 sm:pb-0 lg:px-16 lg:pt-14">
+    <div aria-hidden="true" class="relative">
+      <div class="flex overflow-hidden rounded-[14px] border border-black/[0.08] bg-white text-[13px] sm:rounded-b-none sm:border-b-0 md:h-[440px]">
+        <div class="hidden w-48 shrink-0 flex-col gap-0.5 bg-neutral-50 px-2.5 py-3.5 md:flex">
+          <div class="flex gap-1.5 px-1.5 pt-0.5 pb-4">
+            {[0, 1, 2].map(() => <span class="size-2.5 rounded-full bg-neutral-200" />)}
+          </div>
+          <p class="px-2 py-1 text-xs text-ds-muted">Projects</p>
+          {
+            PROJECTS.map((p) => (
+              <p class={cn('rounded-lg px-2 py-1.5', p === 'my-api' ? 'bg-neutral-100 font-medium' : 'text-ds-fg/70')}>{p}</p>
+            ))
+          }
+          <p class="px-2 pt-3.5 pb-1 text-xs text-ds-muted">Shared</p>
+          {SHARED.map((s) => <p class="rounded-lg px-2 py-1.5 text-ds-fg/70">{s}</p>)}
+        </div>
+        <div class="flex min-w-0 flex-1 flex-col gap-4 p-3 sm:px-5 sm:py-3.5">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-1">
+              <span class="pr-1.5 font-medium">my-api</span>
+              <span class="rounded-full bg-ds-primary px-2.5 py-1 font-medium text-ds-primary-fg">development</span>
+              <span class="px-2.5 py-1 text-ds-fg/70">staging</span>
+              <span class="hidden px-2.5 py-1 text-ds-fg/70 sm:inline">production</span>
+            </div>
+            <div class="hidden items-center gap-1.5 sm:flex">
+              <span class="rounded-full border border-neutral-200 px-3 py-1">Import</span>
+              <span class="rounded-full bg-ds-primary px-3 py-1 font-medium text-ds-primary-fg">Add variable</span>
+            </div>
+          </div>
+          <div class="overflow-hidden rounded-xl border border-ds-line font-mono text-xs">
+            {
+              ROWS.map((row) => (
+                <div
+                  class={cn(
+                    'flex items-center gap-3 border-b border-neutral-100 px-3.5 py-[11px] last:border-b-0',
+                    row.kind === 'shown' && 'bg-lime-50/70',
+                  )}
+                >
+                  <span class="w-40 shrink-0 truncate sm:w-56">{row.key}</span>
+                  <span
+                    class={cn(
+                      'min-w-0 flex-1 truncate',
+                      row.kind === 'hidden' && 'tracking-widest text-ds-muted',
+                      row.kind === 'shown' && 'stage-reveal text-ds-accent',
+                      row.kind === 'ref' && 'text-ds-muted',
+                    )}
+                  >
+                    {row.value}
+                  </span>
+                  <span class="hidden w-24 shrink-0 justify-end sm:flex">
+                    {row.tag && <span class="rounded-full bg-neutral-100 px-2 py-0.5 font-sans text-[11px] text-ds-fg/70">{row.tag}</span>}
+                  </span>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+      <!-- The agent's request: under the window on phones, over its corner on wider screens. -->
+      <div
+        class="stage-popover relative mt-3 flex flex-col gap-3 rounded-2xl border border-black/[0.08] bg-white p-4 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.18)] sm:absolute sm:right-6 sm:bottom-8 sm:mt-0 sm:w-80"
+      >
+        <div class="flex items-center gap-2.5">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-neutral-100">
+            <Bot className="size-[15px]" />
+          </span>
+          <div class="min-w-0">
+            <p class="text-[13px] font-medium">Claude Code wants to run</p>
+            <p class="font-mono text-xs text-ds-fg/70">bun test webhooks</p>
+          </div>
+        </div>
+        <p class="hidden text-xs leading-[18px] text-ds-muted sm:block">
+          With STRIPE_SECRET_KEY and DATABASE_URL. The agent sees names only.
+        </p>
+        <div class="flex gap-1.5 text-[13px]">
+          <span class="stage-approve flex flex-1 items-center justify-center gap-1.5 rounded-full bg-ds-primary py-[7px] font-medium text-ds-primary-fg">
+            <Fingerprint className="size-3.5" />
+            Approve with Touch ID
+          </span>
+          <span class="rounded-full border border-neutral-200 px-3.5 py-[7px]">Deny</span>
+        </div>
+      </div>
+    </div>
+  </Wallpaper>
+</div>
+
+<style>
+  /* The request slides in once the app has settled, and Approve gives one
+     soft press. The revealed key fades in just before. */
+  .stage-popover {
+    animation: ds-fade-up 0.7s var(--ease-ds) 1.4s both;
+    --rise: 12px;
+  }
+  .stage-approve {
+    animation: stage-press 0.5s var(--ease-ds) 2.6s both;
+  }
+  .stage-reveal {
+    animation: stage-fade 0.6s var(--ease-ds) 1s both;
+  }
+  @keyframes stage-press {
+    50% {
+      scale: 0.96;
+    }
+  }
+  @keyframes stage-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stage-approve {
+      animation: none;
+    }
+  }
+</style>

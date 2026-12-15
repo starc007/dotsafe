@@ -1,0 +1,28 @@
+---
+import { cn } from '@/lib/cn';
+
+/** The top of an inner page: a lime label, then a dark title running on into
+ * a grey `rest` at the same size, and an optional line under it. The slot
+ * sits beside the title on wide screens (an RSS link, filters). */
+interface Props {
+  eyebrow: string;
+  title: string;
+  rest?: string;
+  description?: string;
+  center?: boolean;
+  class?: string;
+}
+
+const { eyebrow, title, rest, description, center, class: className } = Astro.props;
+---
+
+<div class={cn('flex flex-col gap-6 md:flex-row md:items-end md:justify-between', center && 'items-center text-center md:justify-center', className)}>
+  <div class={cn('fade-up max-w-2xl', center && 'flex flex-col items-center')}>
+    <p class="text-sm font-medium text-ds-accent">{eyebrow}</p>
+    <h1 class="mt-3 text-[32px] leading-[1.15] font-medium tracking-[-0.03em] text-balance sm:text-[44px]">
+      {title}{rest && <span class="text-ds-muted"> {rest}</span>}
+    </h1>
+    {description && <p class="mt-4 max-w-xl text-base leading-relaxed text-pretty text-ds-fg/70">{description}</p>}
+  </div>
+  <slot />
+</div>

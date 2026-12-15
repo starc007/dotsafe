@@ -49,7 +49,7 @@ export function BuyButton({ label, className }: { label: string; className?: str
         {busy && <LoaderCircle aria-hidden className="absolute animate-spin" />}
       </button>
       {error && (
-        <p role="alert" className="mt-2 text-center text-xs text-white">
+        <p role="alert" className="mt-2 text-center text-xs text-ds-fg">
           {error}
         </p>
       )}
