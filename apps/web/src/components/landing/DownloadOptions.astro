@@ -54,7 +54,7 @@ import Reveal from '@/components/landing/Reveal.astro';
                 {p.other.downloads.map((d, j) => (
                   <span>
                     {j > 0 && ' · '}
-                    <a href={d.href} class="text-ds-accent hover:underline">
+                    <a href={d.href} class="text-ds-accent transition-colors hover:text-ds-fg">
                       {d.label}
                     </a>
                   </span>

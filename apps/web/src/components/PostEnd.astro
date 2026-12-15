@@ -45,7 +45,7 @@ const initials = author.name
         <ul class="mt-3 border-t border-ds-line">
           {next.map((p) => (
             <li class="border-b border-ds-line">
-              <a href={p.href} class="flex items-baseline justify-between gap-4 py-3.5 text-[15px] font-medium hover:underline">
+              <a href={p.href} class="flex items-baseline justify-between gap-4 py-3.5 text-[15px] font-medium transition-colors hover:text-ds-accent">
                 {p.title}
                 <time datetime={p.published} class="shrink-0 text-[13px] font-normal text-ds-muted">
                   {formatUpdated(p.published)}
