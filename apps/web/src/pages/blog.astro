@@ -48,7 +48,7 @@ const TINTS = [
             <div class="flex flex-col justify-between gap-8 p-4 sm:p-6">
               <div>
                 <p class="text-[13px] font-medium text-ds-accent">{KIND[featured.kind]} · Featured</p>
-                <h2 class="mt-3 text-2xl leading-tight font-medium tracking-[-0.025em] text-balance group-hover:underline sm:text-[28px]">
+                <h2 class="mt-3 text-2xl leading-tight font-medium tracking-[-0.025em] text-balance sm:text-[28px]">
                   {featured.title}
                 </h2>
                 <p class="mt-3 text-[15px] leading-relaxed text-pretty text-ds-fg/70">{featured.description}</p>
@@ -71,7 +71,7 @@ const TINTS = [
                 class="group flex h-full flex-col gap-2 rounded-3xl border border-ds-line p-2 transition-colors duration-200 hover:border-ds-fg/20"
               >
                 <div class={`flex h-40 items-end rounded-2xl bg-ds-shell p-5 ${TINTS[i % TINTS.length]}`}>
-                  <h2 class="text-lg leading-snug font-medium tracking-[-0.02em] text-balance group-hover:underline">{post.title}</h2>
+                  <h2 class="text-lg leading-snug font-medium tracking-[-0.02em] text-balance">{post.title}</h2>
                 </div>
                 <div class="flex flex-1 flex-col justify-between gap-3 px-3 pt-2 pb-3">
                   <p class="line-clamp-2 text-sm leading-relaxed text-pretty text-ds-fg/70">{post.description}</p>
