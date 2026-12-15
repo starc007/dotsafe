@@ -1,40 +1,106 @@
 ---
+import { Download, Rss } from 'lucide-react';
 import { links } from '@/lib/site';
+import ButtonLink from '@/components/landing/ButtonLink.astro';
 import { Logo } from '@/components/landing/Logo';
 
 /** Every hub is linked here, so no page is an orphan. */
-const LINKS = [
-  { label: 'Docs', href: links.docs },
-  { label: 'Download', href: links.downloads },
-  { label: 'Changelog', href: '/changelog' },
-  { label: 'Blog', href: '/blog' },
-  { label: 'Use cases', href: '/for' },
-  { label: 'Alternatives', href: '/alternatives' },
-  { label: 'Key rotation', href: '/rotate' },
-  { label: 'About', href: '/about' },
-  { label: 'Privacy', href: '/privacy' },
-  { label: 'Terms', href: '/terms' },
-  { label: 'GitHub', href: links.github },
-  { label: 'For AI agents', href: '/llms.txt' },
+const COLUMNS = [
+  {
+    title: 'Product',
+    items: [
+      { label: 'Features', href: '/#features' },
+      { label: 'Security', href: '/#security' },
+      { label: 'Pricing', href: '/pricing' },
+      { label: 'Download', href: links.downloads },
+      { label: 'Changelog', href: '/changelog' },
+    ],
+  },
+  {
+    title: 'Learn',
+    items: [
+      { label: 'Docs', href: links.docs },
+      { label: 'AI agents', href: '/docs/agents' },
+      { label: 'Blog', href: '/blog' },
+      { label: 'Use cases', href: '/for' },
+      { label: 'Alternatives', href: '/alternatives' },
+      { label: 'Key rotation', href: '/rotate' },
+    ],
+  },
+  {
+    title: 'dotsafe',
+    items: [
+      { label: 'About', href: '/about' },
+      { label: 'GitHub', href: links.github },
+      { label: 'Report an issue', href: links.issues },
+      { label: 'Privacy', href: '/privacy' },
+      { label: 'Terms', href: '/terms' },
+      { label: 'For AI agents', href: '/llms.txt' },
+    ],
+  },
 ];
+
+/** GitHub's mark, from Simple Icons (CC0); lucide has no brand icons. */
+const GITHUB =
+  'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12';
+
+const iconLink =
+  'flex size-9 items-center justify-center rounded-full border border-ds-line text-ds-muted transition-colors duration-200 hover:border-ds-fg/20 hover:text-ds-fg';
 ---
 
-<footer class="mx-auto flex w-full max-w-6xl flex-col-reverse gap-6 px-4 pt-6 pb-12 sm:px-6 md:flex-row md:items-center md:justify-between">
-  <p class="flex items-center gap-3 text-sm text-ds-muted">
-    <a href="/" aria-label="dotsafe home" class="text-ds-fg"><Logo /></a>
-    © 2026
-  </p>
-  <nav aria-label="Footer">
-    <ul class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-ds-muted">
+<footer class="overflow-hidden">
+  <div class="mx-auto grid max-w-6xl gap-12 px-4 pt-12 sm:px-6 md:grid-cols-[1fr_auto] md:gap-20">
+    <div class="flex max-w-xs flex-col gap-5">
+      <a href="/" aria-label="dotsafe home" class="w-fit"><Logo /></a>
+      <p class="text-sm leading-relaxed text-pretty text-ds-muted">
+        An encrypted vault for your keys. On your Mac, in storage you own, never on our servers.
+      </p>
+      <div class="flex items-center gap-2">
+        <ButtonLink href={links.download} variant="primary" class="h-9 px-4">
+          <Download aria-hidden />
+          Download
+        </ButtonLink>
+        <a href={links.github} aria-label="dotsafe on GitHub" title="GitHub" class={iconLink}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current">
+            <path d={GITHUB} />
+          </svg>
+        </a>
+        <a href="/changelog.xml" aria-label="Changelog RSS feed" title="Changelog RSS feed" class={iconLink}>
+          <Rss aria-hidden className="size-4" />
+        </a>
+      </div>
+    </div>
+    <nav aria-label="Footer" class="grid grid-cols-2 gap-x-12 gap-y-10 sm:grid-cols-3 sm:gap-x-16">
       {
-        LINKS.map((item) => (
-          <li>
-            <a href={item.href} class="transition-colors duration-200 hover:text-ds-fg">
-              {item.label}
-            </a>
-          </li>
+        COLUMNS.map((col) => (
+          <div>
+            <p class="text-sm font-medium">{col.title}</p>
+            <ul class="mt-4 flex flex-col gap-2.5 text-sm text-ds-muted">
+              {col.items.map((item) => (
+                <li>
+                  <a href={item.href} class="transition-colors duration-200 hover:text-ds-fg">
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))
       }
-    </ul>
-  </nav>
+    </nav>
+  </div>
+  <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pt-14 text-[13px] text-ds-muted sm:px-6">
+    <span>© 2026 dotsafe</span>
+    <span class="flex items-center gap-2">
+      <span aria-hidden="true" class="size-1.5 rounded-full bg-ds-primary"></span>
+      Open source, MIT licensed
+    </span>
+  </div>
+  <!-- The wordmark set large, fading into the page. -->
+  <p
+    aria-hidden="true"
+    class="mx-auto -mb-[0.24em] max-w-6xl bg-gradient-to-b from-ds-fg/[0.08] to-ds-fg/0 bg-clip-text px-4 pt-4 text-center text-[clamp(5rem,23vw,18rem)] leading-none font-medium tracking-[-0.06em] text-transparent select-none sm:px-6"
+  >
+    dotsafe
+  </p>
 </footer>
