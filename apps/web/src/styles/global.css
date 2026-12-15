@@ -77,15 +77,15 @@
   font-weight: 500;
   color: var(--ds-fg);
 }
+/* Links never underline: in prose they're deep lime, and darken on hover. */
 .docs-prose a {
-  color: var(--ds-fg);
-  text-decoration: underline;
-  text-decoration-color: var(--ds-line);
-  text-underline-offset: 3px;
-  transition: text-decoration-color 200ms;
+  color: var(--ds-accent);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 200ms;
 }
 .docs-prose a:hover {
-  text-decoration-color: currentColor;
+  color: var(--ds-fg);
 }
 .docs-prose strong {
   font-weight: 500;
