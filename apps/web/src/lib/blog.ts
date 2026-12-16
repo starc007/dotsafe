@@ -21,6 +21,7 @@ export const BLOG = {
 
 /** Newest first. */
 export const POSTS: Post[] = [
+  { slug: 'best-secret-managers-for-developers-2027', published: '2026-12-16', kind: 'comparison' },
   { slug: 'hashicorp-vault-alternatives-2027', published: '2026-12-13', kind: 'comparison' },
   { slug: 'doppler-alternatives-2027', published: '2026-12-13', kind: 'comparison' },
   { slug: 'local-first-secret-manager', published: '2026-12-13', kind: 'guide' },
