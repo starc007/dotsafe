@@ -419,6 +419,9 @@ export const api = {
   copyVariable: (environmentId: string, key: string) => call<void>("copy_variable", { environmentId, key }),
   setVariable: (environmentId: string, key: string, value: string, previousKey?: string) =>
     call<void>("set_variable", { environmentId, key, value, previousKey: previousKey ?? null }),
+  /** Adds all of them, or none if a name is invalid or taken. */
+  addVariables: (environmentId: string, variables: { key: string; value: string }[]) =>
+    call<void>("add_variables", { environmentId, variables }),
   deleteVariable: (environmentId: string, key: string) =>
     call<void>("delete_variable", { environmentId, key }),
 

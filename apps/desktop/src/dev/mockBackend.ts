@@ -1103,6 +1103,18 @@ export function installMockBackend() {
           e.vars.set(a.key, a.value);
           return null;
         }
+        case "add_variables": {
+          const e = env(a.environmentId);
+          const added = new Map<string, string>();
+          for (const { key, value } of (raw as { variables: { key: string; value: string }[] }).variables) {
+            if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key))
+              fail("other", `${key} isn't a valid name. Use letters, numbers and underscores, not starting with a number.`);
+            if (e.vars.has(key) || added.has(key)) fail("other", `${key} already exists.`);
+            added.set(key, value);
+          }
+          added.forEach((value, key) => e.vars.set(key, value));
+          return null;
+        }
         case "delete_variable":
           env(a.environmentId).vars.delete(a.key);
           return null;

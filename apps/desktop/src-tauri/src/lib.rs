@@ -102,6 +102,7 @@ pub fn run() {
             commands::reveal_variable,
             commands::copy_variable,
             commands::set_variable,
+            commands::add_variables,
             commands::delete_variable,
             commands::hide_variable,
             commands::restore_variable,

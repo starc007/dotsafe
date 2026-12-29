@@ -229,8 +229,8 @@ export function ProjectPane({
           environmentId={adding.environment.id}
           environmentLabel={`${project.name}/${adding.environment.name}`}
           defaultKey={adding.key}
-          onSaved={(key) => {
-            toast(`Added ${key} to ${adding.environment.name}`);
+          onSaved={(keys) => {
+            toast(`Added ${keys.length === 1 ? keys[0] : `${keys.length} variables`} to ${adding.environment.name}`);
             void addedFromCompare();
           }}
           onImported={() => void addedFromCompare()}

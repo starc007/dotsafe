@@ -1,20 +1,21 @@
 import { useEffect, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { KeyRound, ListPlus, Pencil } from "lucide-react";
 import { api, message, type ImportResult } from "@/lib/api";
-import { countAssignments, splitAssignment } from "@/lib/envText";
+import { splitAssignment } from "@/lib/envText";
 import { Button } from "@/components/ui/button";
 import { DialogClose } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { AddVariablesForm } from "@/components/AddVariablesForm";
 import { Field } from "@/components/Field";
 import { ImportForm } from "@/components/ImportDialog";
 import { SurfaceFooter } from "@/components/Surface";
 import { SurfaceDialog } from "@/components/SurfaceDialog";
 
-/** Adds a variable, or edits (and renames) one when `initial` is given.
- * Pasting several `KEY=value` lines switches to adding them all at once. */
+/** Adds variables, or edits (and renames) one when `initial` is given.
+ * Pasting several `KEY=value` lines switches to previewing them first. */
 export function VariableDialog({
   open,
   onOpenChange,
@@ -32,13 +33,13 @@ export function VariableDialog({
   initial?: { key: string; value: string };
   /** A name to start a new variable with, e.g. one missing from another environment. */
   defaultKey?: string;
-  onSaved: (key: string, previousKey?: string) => void;
+  /** The names added, or the one edited along with its name before. */
+  onSaved: (keys: string[], previousKey?: string) => void;
   onImported: (result: ImportResult) => void;
 }) {
-  const editing = !!initial;
   const [bulkText, setBulkText] = useState<string | null>(null);
 
-  // Each opening starts as a single-variable form.
+  // Each opening starts with the rows.
   useEffect(() => {
     if (open) setBulkText(null);
   }, [open]);
@@ -51,7 +52,7 @@ export function VariableDialog({
         icon={<ListPlus aria-hidden />}
         title="Add variables"
         description={`Pasted into ${environmentLabel}`}
-        className="sm:max-w-lg"
+        className="sm:max-w-xl"
       >
         <div className="flex flex-col gap-3">
           <p className="text-xs text-muted-foreground">
@@ -61,7 +62,7 @@ export function VariableDialog({
               onClick={() => setBulkText(null)}
               className="font-medium text-foreground underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
             >
-              Add one at a time instead
+              Type them instead
             </button>
           </p>
           <ImportForm environmentId={environmentId} initialText={bulkText} pasteOnly verb="Add" onImported={onImported} />
@@ -74,40 +75,38 @@ export function VariableDialog({
     <SurfaceDialog
       open={open}
       onOpenChange={onOpenChange}
-      icon={editing ? <Pencil aria-hidden /> : <KeyRound aria-hidden />}
-      title={editing ? `Edit ${initial.key}` : "Add variable"}
+      icon={initial ? <Pencil aria-hidden /> : <KeyRound aria-hidden />}
+      title={initial ? `Edit ${initial.key}` : "Add variables"}
       description={`In ${environmentLabel}`}
+      className={initial ? undefined : "sm:max-w-xl"}
     >
       {/* Keyed so each opening starts from fresh state. */}
-      <VariableForm
-        key={initial?.key ?? `new:${defaultKey ?? ""}`}
-        environmentId={environmentId}
-        initial={initial}
-        defaultKey={defaultKey}
-        onSaved={onSaved}
-        onBulkPaste={setBulkText}
-      />
+      {initial ? (
+        <EditForm key={initial.key} environmentId={environmentId} initial={initial} onSaved={onSaved} />
+      ) : (
+        <AddVariablesForm
+          key={`new:${defaultKey ?? ""}`}
+          environmentId={environmentId}
+          defaultKey={defaultKey}
+          onAdded={onSaved}
+          onBulkPaste={setBulkText}
+        />
+      )}
     </SurfaceDialog>
   );
 }
 
-function VariableForm({
+function EditForm({
   environmentId,
   initial,
-  defaultKey,
   onSaved,
-  onBulkPaste,
 }: {
   environmentId: string;
-  initial?: { key: string; value: string };
-  defaultKey?: string;
-  onSaved: (key: string, previousKey?: string) => void;
-  onBulkPaste: (text: string) => void;
+  initial: { key: string; value: string };
+  onSaved: (keys: string[], previousKey?: string) => void;
 }) {
-  const [key, setKey] = useState(initial?.key ?? defaultKey ?? "");
-  // With the name given, start in the value box.
-  const valueFirst = !!initial || !!defaultKey;
-  const [value, setValue] = useState(initial?.value ?? "");
+  const [key, setKey] = useState(initial.key);
+  const [value, setValue] = useState(initial.value);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -117,31 +116,21 @@ function VariableForm({
     setBusy(true);
     setError(null);
     try {
-      await api.setVariable(environmentId, key, value, initial?.key);
-      onSaved(key.trim(), initial?.key);
+      await api.setVariable(environmentId, key, value, initial.key);
+      onSaved([key.trim()], initial.key);
     } catch (err) {
       setError(message(err));
       setBusy(false);
     }
   }
 
-  // A pasted .env snippet is handled for you: several lines switch to adding
-  // them all, and a single KEY=value pasted into Name fills both fields.
-  function onPaste(e: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>, field: "name" | "value") {
-    const text = e.clipboardData.getData("text");
-    if (!initial && countAssignments(text) >= 2 && (field === "name" || !key.trim())) {
-      e.preventDefault();
-      onBulkPaste(text);
-      return;
-    }
-    if (field === "name") {
-      const pair = splitAssignment(text);
-      if (pair) {
-        e.preventDefault();
-        setKey(pair.key);
-        if (pair.value) setValue(pair.value);
-      }
-    }
+  // A KEY=value pasted into Name fills both fields.
+  function onNamePaste(e: ClipboardEvent<HTMLInputElement>) {
+    const pair = splitAssignment(e.clipboardData.getData("text"));
+    if (!pair) return;
+    e.preventDefault();
+    setKey(pair.key);
+    if (pair.value) setValue(pair.value);
   }
 
   // Values can span lines (certificates, keys), so ⌘↵ saves from the value box.
@@ -157,15 +146,14 @@ function VariableForm({
       <Field label="Name" htmlFor="var-name" error={error}>
         <Input
           id="var-name"
-          placeholder="API_KEY, or paste KEY=value lines"
-          autoFocus={!valueFirst}
+          placeholder="API_KEY"
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
           value={key}
           aria-invalid={!!error}
-          onPaste={(e) => onPaste(e, "name")}
+          onPaste={onNamePaste}
           onChange={(e) => setKey(e.target.value.replace(/\s/g, "_"))}
           className="h-9 font-mono text-[12.5px] md:text-[12.5px]"
         />
@@ -184,13 +172,12 @@ function VariableForm({
         <Textarea
           id="var-value"
           placeholder="Paste or type the value"
-          autoFocus={valueFirst}
+          autoFocus
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
           value={value}
-          onPaste={(e) => onPaste(e, "value")}
           onKeyDown={onValueKeyDown}
           onChange={(e) => setValue(e.target.value)}
           className="max-h-60 min-h-24 resize-none font-mono text-[12.5px] md:text-[12.5px]"
@@ -204,7 +191,7 @@ function VariableForm({
         </DialogClose>
         <Button type="submit" disabled={busy || !key.trim()}>
           {busy && <Spinner />}
-          {initial ? "Save" : "Add variable"}
+          Save
         </Button>
       </SurfaceFooter>
     </form>
