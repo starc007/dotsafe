@@ -703,12 +703,17 @@ fn backups_and_moving_the_vault() {
     let refused = m.run(&project, &["move", "--path", m.vault.to_str().unwrap()]);
     assert!(stderr(&refused).contains("already holds a vault"), "{}", stderr(&refused));
     let new_home = root.path().join("new-home");
+    let path = m.config.path().join("config.json");
+    let mut config: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    config["rotation_queue"] = serde_json::json!({ "since": 1, "device": "Lost laptop" });
+    fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
     let out = m.run(&project, &["move", "--path", new_home.to_str().unwrap()]);
     assert!(out.status.success(), "{}", stderr(&out));
     assert!(new_home.join("vault.json").exists());
     assert!(m.vault.join("vault.json").exists(), "the old copy is left alone");
     let config = fs::read_to_string(m.config.path().join("config.json")).unwrap();
     assert!(config.contains("new-home"), "this machine points at the new place: {config}");
+    assert!(config.contains("Lost laptop"), "what's left to rotate moves too: {config}");
     assert_eq!(m.ok(&project, &["get", "API_KEY"]), "sk_move\n");
 }
 

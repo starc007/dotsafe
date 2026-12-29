@@ -46,19 +46,17 @@ fn save_key(device_id: Uuid, key: &DeviceKey) -> CmdResult<()> {
         .map_err(|e| CmdError::other(format!("Couldn't save to the keychain: {e}")))
 }
 
-fn load_key(device_id: Uuid) -> CmdResult<DeviceKey> {
-    let bytes = Zeroizing::new(
-        entry(device_id)?
-            .get_secret()
-            .map_err(|e| match e {
-                keyring::Error::NoEntry => CmdError::other("This Mac's Touch ID key is missing. Use your password."),
-                // Usually the keychain asked whether dotsafe may read it and got no yes.
-                e => CmdError::other(format!("Couldn't read this Mac's Touch ID key ({e}). Use your password.")),
-            })?,
-    );
-    let bytes: [u8; 32] =
-        bytes.as_slice().try_into().map_err(|_| CmdError::other("This Mac's Touch ID key is damaged."))?;
-    Ok(DeviceKey::from_bytes(bytes))
+/// This Mac's key, or `None` if it's missing or damaged.
+fn load_key(device_id: Uuid) -> CmdResult<Option<DeviceKey>> {
+    let bytes = match entry(device_id)?.get_secret() {
+        Ok(bytes) => Zeroizing::new(bytes),
+        Err(keyring::Error::NoEntry) => return Ok(None),
+        // Usually the keychain asked whether dotsafe may read it and got no yes.
+        Err(e) => {
+            return Err(CmdError::other(format!("Couldn't read this Mac's Touch ID key ({e}). Use your password.")));
+        }
+    };
+    Ok(<[u8; 32]>::try_from(bytes.as_slice()).ok().map(DeviceKey::from_bytes))
 }
 
 fn delete_key(device_id: Uuid) {
@@ -78,15 +76,23 @@ pub fn password_due(config: &Config) -> bool {
 
 /// After an unlock with the password or recovery key: note when, and if
 /// this Mac uses Touch ID but its slot went stale (the vault was re-keyed) or
-/// is missing, enroll it again. Failing to refresh isn't fatal.
+/// is missing, or its key stopped working, enroll it again. Failing to
+/// refresh isn't fatal: the next password unlock tries again.
 pub fn after_password_unlock(s: &mut Session) -> CmdResult<()> {
     let mut config = s.config()?.clone();
     config.last_password_unlock = Some(now_ms());
     if config.device_unlock {
         let device_id = config.device_id;
         let current = s.vault()?.devices().iter().any(|d| d.device_id == device_id && !d.stale);
-        if !current && let Ok(key) = s.vault()?.enroll_device(device_id, &device_name()) {
-            let _ = save_key(device_id, &key);
+        if (!current || s.touch_id_broken)
+            && let Ok(key) = s.vault()?.enroll_device(device_id, &device_name())
+        {
+            s.touch_id_broken = save_key(device_id, &key).is_err();
+            if s.touch_id_broken {
+                // The slot's key is lost. Without a slot, even a restarted
+                // app knows to enroll again.
+                let _ = s.vault()?.forget_device(device_id);
+            }
         }
     }
     config.save()?;
@@ -108,23 +114,33 @@ pub async fn unlock_with_touch_id(state: State<'_, AppState>) -> CmdResult<()> {
         return Err(CmdError::other("Use your password to unlock."));
     }
     confirm("unlock your vault").await?;
-    let vault = tauri::async_runtime::spawn_blocking(move || -> CmdResult<Vault> {
-        let key = load_key(config.device_id)?;
+    let vault = tauri::async_runtime::spawn_blocking(move || -> CmdResult<Option<Vault>> {
+        let Some(key) = load_key(config.device_id)? else { return Ok(None) };
         let store = dotsafe_stores::open(&config)?;
-        Vault::unlock_with_device(store, config.device_id, &key).map_err(|e| match e {
-            Error::DeviceStale => CmdError {
+        match Vault::unlock_with_device(store, config.device_id, &key) {
+            Ok(vault) => Ok(Some(vault)),
+            Err(Error::InvalidCredentials) => Ok(None),
+            Err(Error::DeviceStale) => Err(CmdError {
                 kind: ErrorKind::InvalidPassword,
                 message:
                     "A device was removed, so the vault's key changed. Enter your password once to use Touch ID again."
                         .into(),
-            },
-            e => e.into(),
-        })
+            }),
+            Err(e) => Err(e.into()),
+        }
     })
     .await
     .map_err(|e| CmdError::other(e.to_string()))??;
     state
         .run(move |s| {
+            let Some(vault) = vault else {
+                s.touch_id_broken = true;
+                return Err(CmdError {
+                    kind: ErrorKind::InvalidPassword,
+                    message: "This Mac's Touch ID key no longer works. Enter your password once to use Touch ID again."
+                        .into(),
+                });
+            };
             s.vault = Some(Arc::new(vault));
             s.sync = Default::default();
             s.must_change_password = false;
@@ -259,14 +275,16 @@ pub async fn revoke_device(state: State<'_, AppState>, device_id: Uuid, password
                     }
                     e => e.into(),
                 })?;
+            // The device is out and the old recovery key is dead, so nothing
+            // below may stop the new one from being shown.
             // This Mac's own slot went stale with the re-key; refresh it.
-            after_password_unlock(s)?;
+            let _ = after_password_unlock(s);
             // Everything that device could read should now be rotated.
-            let mut config = s.config()?.clone();
-            config.rotation_queue =
-                Some(RotationQueue { since: now_ms(), device: name.unwrap_or_else(|| "the removed device".into()) });
-            config.save()?;
-            s.config = Some(config);
+            if let Some(config) = s.config.as_mut() {
+                config.rotation_queue =
+                    Some(RotationQueue { since: now_ms(), device: name.unwrap_or_else(|| "the removed device".into()) });
+                let _ = config.save();
+            }
             Ok(recovery.to_display_string())
         })
         .await

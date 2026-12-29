@@ -262,10 +262,20 @@ function RemoveDeviceDialog({
     }
   }
 
+  function close() {
+    if (busy) return;
+    // Closing without confirming would lose the only copy of the new key.
+    if (recoveryKey) {
+      toast("Save the new key first", { description: "Tick the box once it's stored somewhere safe." });
+      return;
+    }
+    onClose();
+  }
+
   return (
     <SurfaceDialog
       open={device !== null}
-      onOpenChange={(open) => !open && !busy && onClose()}
+      onOpenChange={(open) => !open && close()}
       icon={<Laptop aria-hidden />}
       title={recoveryKey ? "Save your new recovery key" : `Remove ${shown?.name ?? "device"}?`}
       description={

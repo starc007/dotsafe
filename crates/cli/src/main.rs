@@ -877,8 +877,14 @@ fn run(cli: Cli) -> Result<ExitCode> {
             }
             let password = session::password("Master password: ")?;
             let recovery = ctx.vault.revoke_device(device.device_id, &password, KdfParams::default()).map_err(session::friendly)?;
-            eprintln!("Removed {name}. The vault has a new key and everything was re-encrypted.");
+            if ctx.vault.reseal_pending() {
+                eprintln!("Removed {name}. The vault has a new key; the rest is re-encrypted the next time you unlock.");
+            } else {
+                eprintln!("Removed {name}. The vault has a new key and everything was re-encrypted.");
+            }
             eprintln!("Other devices using Touch ID will ask for the password once.");
+            // First: the old one is dead, and what follows can fail.
+            show_recovery_key(&recovery);
             let mut config = load_config()?;
             let since = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -886,8 +892,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 .unwrap_or(0);
             config.rotation_queue = Some(dotsafe_core::RotationQueue { since, device: name.clone() });
             config.save()?;
-            eprintln!("It can still use what it already knew. See what to rotate with `dotsafe secret queue`.");
-            show_recovery_key(&recovery);
+            eprintln!("\n{name} can still use what it already knew. See what to rotate with `dotsafe secret queue`.");
         }
         Cmd::Audit { limit } => {
             let ctx = Ctx::open()?;
@@ -1078,6 +1083,7 @@ fn move_vault(path: Option<PathBuf>, s3: S3Args, webdav: Option<String>, user: O
     moved.list()?;
     save()?;
     let from = old.describe_location();
+    let new_config = new_config.moved_from(&old);
     new_config.save()?;
     eprintln!("Moved {copied} files to {}. This machine uses it now.", new_config.describe_location());
     eprintln!("The old copy at {from} is untouched. Connect your other devices to the new place, then delete it.");
