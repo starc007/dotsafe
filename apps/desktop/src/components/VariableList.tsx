@@ -164,13 +164,14 @@ export function VariableList({
     }
   }
 
-  async function saved(key: string, previousKey?: string) {
+  async function saved(keys: string[], previousKey?: string) {
     setDialog(null);
     if (previousKey) hide(previousKey);
-    hide(key);
+    keys.forEach(hide);
     await load();
     await onChanged();
-    toast.success(previousKey ? `Saved ${key}` : `Added ${key}`);
+    const what = keys.length === 1 ? keys[0] : `${keys.length} variables`;
+    toast.success(previousKey ? `Saved ${what}` : `Added ${what}`);
   }
 
   async function imported(result: ImportResult) {

@@ -848,6 +848,46 @@ pub async fn set_variable(
         .await
 }
 
+#[derive(Deserialize)]
+pub struct NewVariable {
+    key: String,
+    value: Zeroizing<String>,
+}
+
+/// Adds several variables in one write: all of them, or none if any name is
+/// invalid, repeated or taken.
+#[tauri::command]
+pub async fn add_variables(
+    state: State<'_, AppState>,
+    environment_id: Uuid,
+    variables: Vec<NewVariable>,
+) -> CmdResult<()> {
+    if variables.is_empty() {
+        return Err(CmdError::other("There's nothing to add."));
+    }
+    state
+        .run(move |s| {
+            let stamp = s.stamp()?;
+            let mut env = s.environment(environment_id)?;
+            for v in &variables {
+                let key = v.key.trim();
+                if !is_valid_var_name(key) {
+                    return Err(CmdError::other(format!(
+                        "{key} isn't a valid name. Use letters, numbers and underscores, not starting with a number."
+                    )));
+                }
+                // Also catches a name given twice, since earlier ones are set by now.
+                if env.entry(key).is_some() {
+                    return Err(CmdError::other(format!("{key} already exists.")));
+                }
+                env.set(key, v.value.as_str(), stamp);
+            }
+            s.vault()?.put(Record::Environment(env))?;
+            Ok(())
+        })
+        .await
+}
+
 #[tauri::command]
 pub async fn delete_variable(state: State<'_, AppState>, environment_id: Uuid, key: String) -> CmdResult<()> {
     state

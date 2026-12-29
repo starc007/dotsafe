@@ -21,3 +21,16 @@ export function splitAssignment(text: string): { key: string; value: string } | 
   }
   return { key: match[1], value };
 }
+
+/** Splits several pasted `KEY=value` lines, or null when a line needs the real
+ * parser, like a quoted value that spans lines. */
+export function splitAssignments(text: string): { key: string; value: string }[] | null {
+  const pairs = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    const pair = splitAssignment(line);
+    if (!pair || /^["']/.test(pair.value)) return null;
+    pairs.push(pair);
+  }
+  return pairs;
+}

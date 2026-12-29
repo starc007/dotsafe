@@ -72,6 +72,7 @@ impl Desktop {
                 devices::create_enrollment_code,
                 devices::copy_enrollment_code,
                 commands::set_variable,
+                commands::add_variables,
                 commands::delete_variable,
                 commands::hide_variable,
                 commands::restore_variable,
@@ -735,6 +736,32 @@ fn the_rotation_queue_shrinks_as_values_are_rotated() {
     assert_eq!(desktop.ok("rotation_queue", json!({}))["variables"], json!([]));
     desktop.ok("dismiss_rotation_queue", json!({}));
     assert_eq!(desktop.ok("rotation_queue", json!({})), Value::Null);
+}
+
+#[test]
+fn adding_several_variables_saves_all_or_none() {
+    let dir = tempfile::tempdir().unwrap();
+    let desktop = Desktop::with_vault(dir.path());
+    let (_, dev) = desktop.project("api");
+    let add = |variables: Value| json!({ "environmentId": dev, "variables": variables });
+
+    let cert = "-----BEGIN-----\nabc\n-----END-----";
+    desktop.ok("add_variables", add(json!([{ "key": " API_KEY ", "value": "sk_1" }, { "key": "CERT", "value": cert }])));
+    assert_eq!(desktop.keys(&dev), ["API_KEY", "CERT"]);
+    assert_eq!(desktop.ok("reveal_variable", json!({ "environmentId": dev, "key": "CERT" })), cert);
+
+    let refused = [
+        (json!([{ "key": "NEW", "value": "x" }, { "key": "API_KEY", "value": "sk_2" }]), "API_KEY already exists."),
+        (json!([{ "key": "NEW", "value": "x" }, { "key": "NEW", "value": "y" }]), "NEW already exists."),
+        (json!([{ "key": "NEW", "value": "x" }, { "key": "1BAD", "value": "y" }]), "1BAD isn't a valid name."),
+        (json!([]), "There's nothing to add."),
+    ];
+    for (variables, message) in refused {
+        let err = desktop.err("add_variables", add(variables));
+        assert!(err["message"].as_str().unwrap().starts_with(message), "{err}");
+    }
+    assert_eq!(desktop.keys(&dev), ["API_KEY", "CERT"]);
+    assert_eq!(desktop.ok("reveal_variable", json!({ "environmentId": dev, "key": "API_KEY" })), "sk_1");
 }
 
 #[test]
