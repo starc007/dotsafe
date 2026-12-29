@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
 import { ArrowLeftRight, Bot, Fingerprint, Server, Sparkles } from "lucide-react";
@@ -17,16 +17,41 @@ const LIFETIMES: { value: GrantLifetime; label: string }[] = [
   { value: "lock", label: "Until lock" },
 ];
 
+/** How long the buttons wait after one request replaces another. */
+const SETTLE_MS = 700;
+
 /** Asks before an agent's command gets secrets. Requests queue up and are
  * shown one at a time; closing the dialog denies. */
 export function AgentApproval() {
   const [queue, setQueue] = useState<ApprovalRequest[]>([]);
-  const [lifetime, setLifetime] = useState<GrantLifetime>("once");
-  // "allow" while Touch ID is up, so the button can say so.
-  const [busy, setBusy] = useState<"allow" | "deny" | null>(null);
+  // How long to allow, for the request it was picked for only.
+  const [picked, setPicked] = useState<{ id: string; lifetime: GrantLifetime } | null>(null);
+  // The answer being sent. Its request stays up until that's done, even if it
+  // expires meanwhile, so Touch ID never shows over another request.
+  const [answering, setAnswering] = useState<{ request: ApprovalRequest; allow: boolean } | null>(null);
+  // True just after one request replaced another: a click meant for the last
+  // one mustn't answer this one.
+  const [settling, setSettling] = useState(false);
   // Whether allowing asks for Touch ID (or the login password).
   const [needsAuth, setNeedsAuth] = useState(false);
-  const current = queue[0] ?? null;
+  const current = answering?.request ?? queue[0] ?? null;
+  const currentId = current?.id ?? null;
+  const lifetime = picked && picked.id === currentId ? picked.lifetime : "once";
+  // "allow" while Touch ID is up, so the button can say so.
+  const busy = answering ? (answering.allow ? "allow" : "deny") : null;
+  const blocked = busy !== null || settling;
+
+  const previousId = useRef<string | null>(null);
+  // Before paint, so the new request never shows with live buttons.
+  useLayoutEffect(() => {
+    const replaced = previousId.current !== null && currentId !== null;
+    previousId.current = currentId;
+    setSettling(replaced);
+    if (!replaced) return;
+    const timer = setTimeout(() => setSettling(false), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [currentId]);
+
   // Keep showing the last request while the dialog animates closed.
   const [shown, setShown] = useState<ApprovalRequest | null>(null);
   useEffect(() => {
@@ -53,12 +78,14 @@ export function AgentApproval() {
   }, []);
 
   async function answer(allow: boolean) {
-    if (!current) return;
-    setBusy(allow ? "allow" : "deny");
+    if (!current || blocked) return;
+    const { id } = current;
+    // By id: the broker's "closed" event may have dropped it already.
+    const drop = () => setQueue((q) => q.filter((r) => r.id !== id));
+    setAnswering({ request: current, allow });
     try {
-      await api.answerAgentRequest(current.id, allow ? lifetime : null);
-      setQueue((q) => q.slice(1));
-      setLifetime("once");
+      await api.answerAgentRequest(id, allow ? lifetime : null);
+      drop();
     } catch (e) {
       // Touch ID cancelled: the request stays open to try again or deny.
       // Anything else (it expired) drops it.
@@ -66,10 +93,10 @@ export function AgentApproval() {
       if (text.startsWith("Not approved")) toast(text);
       else {
         toast.error(text);
-        setQueue((q) => q.slice(1));
+        drop();
       }
     } finally {
-      setBusy(null);
+      setAnswering(null);
     }
   }
 
@@ -128,10 +155,10 @@ export function AgentApproval() {
           </p>
           <SurfaceFooter className="pt-1">
             {authHint}
-            <Button variant="ghost" onClick={() => answer(false)} disabled={busy !== null}>
+            <Button variant="ghost" onClick={() => answer(false)} disabled={blocked}>
               Deny
             </Button>
-            <Button onClick={() => answer(true)} disabled={busy !== null}>
+            <Button onClick={() => answer(true)} disabled={blocked}>
               {allowLabel("Add it")}
             </Button>
           </SurfaceFooter>
@@ -190,7 +217,7 @@ export function AgentApproval() {
 
           <div className="flex flex-col gap-1.5">
             <p className="text-xs font-medium text-muted-foreground">Allow this exact command</p>
-            <Tabs value={lifetime} onValueChange={(v) => setLifetime(v as GrantLifetime)}>
+            <Tabs value={lifetime} onValueChange={(v) => setPicked({ id: request.id, lifetime: v as GrantLifetime })}>
               <TabsList aria-label="How long to allow it" className="w-full bg-muted p-0.5">
                 {lifetimes.map((l) => (
                   <TabsTrigger key={l.value} value={l.value} className="flex-1 py-1 text-[13px]">
@@ -203,10 +230,10 @@ export function AgentApproval() {
 
           <SurfaceFooter className="pt-1">
             {authHint}
-            <Button variant="ghost" onClick={() => answer(false)} disabled={busy !== null}>
+            <Button variant="ghost" onClick={() => answer(false)} disabled={blocked}>
               Deny
             </Button>
-            <Button onClick={() => answer(true)} disabled={busy !== null}>
+            <Button onClick={() => answer(true)} disabled={blocked}>
               {allowLabel("Allow")}
             </Button>
           </SurfaceFooter>

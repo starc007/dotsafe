@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use dotsafe_agent::grants::Grants;
+use dotsafe_agent::grants::{Grants, Lifetime, Scope};
 use dotsafe_core::{Config, DEFAULT_AUTO_LOCK_MINUTES, Environment, Project, Record, Stamp, Vault};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -134,6 +134,14 @@ impl Session {
         self.enrollment_code = None;
         self.share_token = None;
         self.must_change_password = false;
+    }
+
+    /// Remembers an approval until this unlock ends. One given after the
+    /// vault locked isn't kept, or it would carry into the next unlock.
+    pub fn grant(&mut self, scope: Scope, lifetime: Lifetime, now: Instant) {
+        if self.vault.is_some() {
+            self.agent_grants.add(scope, lifetime, now);
+        }
     }
 
     pub fn vault(&self) -> CmdResult<&Vault> {
