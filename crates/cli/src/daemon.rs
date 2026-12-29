@@ -50,6 +50,10 @@ struct Queue {
     pending: HashMap<Uuid, Pending>,
     /// The request the terminal is asking about.
     asking: Option<Uuid>,
+    /// The request the terminal was asking about went away, so the next line
+    /// typed may be an answer meant for it. It's dropped, never used for
+    /// another request.
+    stale: bool,
 }
 
 /// Where the daemon's names and values come from.
@@ -322,7 +326,9 @@ impl Host for DaemonHost {
             let mut queue = lock(&self.queue);
             queue.pending.insert(id, Pending { request: prompt, created: Instant::now(), waiter: Some(tx) });
             if self.interactive {
-                prompt_next(&mut queue);
+                // Described above, unless an older request is asked first.
+                let again = queue.pending.len() > 1;
+                prompt_next(&mut queue, again);
             } else {
                 let _ = writeln!(err, "Waiting up to {} for `{}`.", minutes(wait), self.approve_command());
             }
@@ -342,13 +348,7 @@ impl Host for DaemonHost {
             } else {
                 queue.pending.remove(&id);
             }
-            if queue.asking == Some(id) {
-                queue.asking = None;
-                let _ = writeln!(err);
-                if self.interactive {
-                    prompt_next(&mut queue);
-                }
-            }
+            drop_prompt(&mut queue, id);
         }
         answer.flatten()
     }
@@ -393,28 +393,27 @@ impl Host for DaemonHost {
         }
         let verdict = if lifetime.is_some() { "Allowed" } else { "Denied" };
         let _ = writeln!(err, "{verdict} with dotsafe approve: {}", summary(&pending.request.info(!late, Duration::ZERO)));
-        if queue.asking == Some(id) {
-            queue.asking = None;
-            if self.interactive {
-                prompt_next(&mut queue);
-            }
-        }
+        drop_prompt(&mut queue, id);
         Ok(())
     }
 }
 
 /// Asks in the terminal about the oldest request still waiting, if the
-/// terminal isn't asking about one already.
-fn prompt_next(queue: &mut Queue) {
+/// terminal isn't asking about one already. `again` describes it first.
+fn prompt_next(queue: &mut Queue, again: bool) {
     if queue.asking.is_some() {
         return;
     }
     let next = queue.pending.iter().filter(|(_, p)| p.waiter.is_some()).min_by_key(|(_, p)| p.created);
     let Some((id, pending)) = next else { return };
+    let mut err = std::io::stderr();
+    if queue.stale {
+        let _ = writeln!(err, "Press Enter to answer the next request.");
+        return;
+    }
     let (id, repeatable) = (*id, pending.request.kind != "generate");
     queue.asking = Some(id);
-    let mut err = std::io::stderr();
-    if queue.pending.len() > 1 {
+    if again {
         let _ = writeln!(err, "\n{}", describe(&pending.request.info(true, pending.created.elapsed())));
     }
     let question = if repeatable {
@@ -426,20 +425,40 @@ fn prompt_next(queue: &mut Queue) {
     let _ = err.flush();
 }
 
+/// Stops asking about `id` in the terminal, if it was: it timed out, or was
+/// answered elsewhere.
+fn drop_prompt(queue: &mut Queue, id: Uuid) {
+    if queue.asking != Some(id) {
+        return;
+    }
+    queue.asking = None;
+    queue.stale = true;
+    eprintln!();
+    prompt_next(queue, true);
+}
+
 /// Reads answers typed in the daemon's terminal, for the request it's asking about.
 fn read_terminal(queue: Arc<Mutex<Queue>>) {
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
-        let mut queue = lock(&queue);
-        let Some(id) = queue.asking.take() else { continue };
-        let Some(pending) = queue.pending.remove(&id) else { continue };
-        let answer = parse_answer(&line, pending.request.kind);
-        if let Some(waiter) = pending.waiter {
-            let _ = waiter.send(answer);
-        }
-        eprintln!("{}", if answer.is_some() { "Allowed." } else { "Denied." });
-        prompt_next(&mut queue);
+        typed(&mut lock(&queue), &line);
     }
+}
+
+/// One line typed in the daemon's terminal.
+fn typed(queue: &mut Queue, line: &str) {
+    if std::mem::take(&mut queue.stale) {
+        prompt_next(queue, true);
+        return;
+    }
+    let Some(id) = queue.asking.take() else { return };
+    let Some(pending) = queue.pending.remove(&id) else { return };
+    let answer = parse_answer(line, pending.request.kind);
+    if let Some(waiter) = pending.waiter {
+        let _ = waiter.send(answer);
+    }
+    eprintln!("{}", if answer.is_some() { "Allowed." } else { "Denied." });
+    prompt_next(queue, true);
 }
 
 /// The typed answer: anything but a clear yes is a no. Generating a secret
@@ -757,5 +776,48 @@ mod tests {
         assert!(parse_answer("", "run").is_none());
         assert!(parse_answer("sure", "run").is_none());
         assert!(parse_answer("a", "generate").is_none(), "generating can't be granted for a while");
+    }
+
+    /// Queues a request, and returns where its answer arrives.
+    fn add(queue: &mut Queue, created: Instant) -> (Uuid, mpsc::Receiver<Option<Lifetime>>) {
+        let id = Uuid::new_v4();
+        let request = ApprovalRequest {
+            id,
+            kind: "run",
+            client: "Claude Code".into(),
+            project: "my-api".into(),
+            environment: "production".into(),
+            command: vec!["bun".into(), "test".into()],
+            program_path: "/usr/local/bin/bun".into(),
+            cwd: "/work".into(),
+            variables: Vec::new(),
+            proxied: Vec::new(),
+            files: Vec::new(),
+            generated: None,
+            scope: None,
+            wait: None,
+        };
+        let (tx, rx) = mpsc::channel();
+        queue.pending.insert(id, Pending { request, created, waiter: Some(tx) });
+        (id, rx)
+    }
+
+    #[test]
+    fn an_answer_typed_for_a_request_that_went_away_isnt_used_for_the_next() {
+        let mut queue = Queue::default();
+        let now = Instant::now();
+        let (first, _first_answer) = add(&mut queue, now);
+        let (second, second_answer) = add(&mut queue, now + Duration::from_secs(1));
+        prompt_next(&mut queue, false);
+        assert_eq!(queue.asking, Some(first));
+
+        // The first times out just before its "y" arrives.
+        queue.pending.remove(&first);
+        drop_prompt(&mut queue, first);
+        typed(&mut queue, "y");
+        assert!(second_answer.try_recv().is_err(), "the second wasn't answered");
+        assert_eq!(queue.asking, Some(second), "it's asked now");
+        typed(&mut queue, "y");
+        assert_eq!(second_answer.try_recv(), Ok(Some(Lifetime::Once)));
     }
 }

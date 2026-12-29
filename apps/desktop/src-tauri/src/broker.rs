@@ -60,7 +60,7 @@ impl Host for DesktopHost {
     }
 
     fn grant(&self, scope: Scope, lifetime: Lifetime, now: Instant) {
-        self.state.0.lock().unwrap_or_else(|e| e.into_inner()).agent_grants.add(scope, lifetime, now);
+        self.state.0.lock().unwrap_or_else(|e| e.into_inner()).grant(scope, lifetime, now);
     }
 
     /// Shows the approval dialog and waits for the answer.
@@ -188,17 +188,21 @@ pub fn spawn_share_watcher(state: AppState, approvals: Approvals, app: AppHandle
                 continue;
             }
             let Ok(Some(bucket)) = crate::shares::bucket_of(&config) else { continue };
-            let changed: Vec<_> = shares
+            let (changed, tags): (Vec<_>, Vec<_>) = shares
                 .into_iter()
-                .filter(|s| match approvals::doorbell(&bucket, s) {
-                    Ok(tag) => rung.insert(s.id, tag.clone()) != Some(tag),
-                    Err(_) => false,
+                .filter_map(|s| {
+                    let tag = approvals::doorbell(&bucket, &s).ok()?;
+                    let id = s.id;
+                    (rung.get(&id) != Some(&tag)).then_some((s, (id, tag)))
                 })
-                .collect();
+                .unzip();
             if changed.is_empty() {
                 continue;
             }
+            // Only counts as seen once its requests were read, so a request
+            // isn't missed when the network drops in between.
             let Ok(waiting) = approvals::waiting(&vault, &bucket, &changed, now_ms()) else { continue };
+            rung.extend(tags);
             for w in waiting {
                 let new = asking.lock().map(|mut a| a.insert(w.request.id)).unwrap_or(false);
                 if new {

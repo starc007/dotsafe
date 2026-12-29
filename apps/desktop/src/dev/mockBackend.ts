@@ -646,6 +646,8 @@ export function installMockBackend() {
             detail: lifetime ? (generate ? "48 random characters" : "exit 0") : null,
           });
           emit("agent-activity", null);
+          // The broker closes every request, answered or timed out.
+          emit("agent-request-closed", a.id);
           return null;
         }
         case "agent_activity":

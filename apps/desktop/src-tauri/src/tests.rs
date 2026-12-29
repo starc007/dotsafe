@@ -233,6 +233,31 @@ fn creating_a_vault_unlocks_it_and_returns_a_recovery_key() {
 /// before asking for an admin password.
 /// The vault screen asks after unlocking; with no check run, there's none.
 #[test]
+fn approvals_given_after_locking_arent_kept() {
+    use dotsafe_agent::grants::{Lifetime, Scope};
+    let dir = tempfile::tempdir().unwrap();
+    let desktop = Desktop::new();
+    desktop.ok("create_vault", json!({ "path": dir.path(), "password": PASSWORD }));
+    let scope = Scope {
+        program: "/usr/local/bin/bun".into(),
+        args: vec!["test".into()],
+        cwd: "/work".into(),
+        environment: "env".into(),
+        variables: Vec::new(),
+        files: Vec::new(),
+        direct: false,
+    };
+    let now = std::time::Instant::now();
+    let mut session = desktop.state.0.lock().unwrap();
+    session.grant(scope.clone(), Lifetime::UntilLock, now);
+    assert!(session.agent_grants.allows(&scope, now));
+    session.lock();
+    // The dialog was still open over the lock screen.
+    session.grant(scope.clone(), Lifetime::UntilLock, now);
+    assert!(!session.agent_grants.allows(&scope, now), "it would last into the next unlock");
+}
+
+#[test]
 fn no_pending_update_until_a_check_finds_one() {
     let desktop = Desktop::new();
     assert_eq!(desktop.ok("pending_update", json!({})), Value::Null);
