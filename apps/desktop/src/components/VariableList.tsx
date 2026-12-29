@@ -3,36 +3,26 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { Braces, Check, Copy, Eye, EyeOff, FileUp, KeyRound, Link2, Pencil, Plus, RotateCcw, Search, Trash2, Unlink, Upload } from "lucide-react";
+import { FileUp, KeyRound, Plus, Search, Upload } from "lucide-react";
 import { api, message, type EnvironmentView, type ImportResult, type SecretRef, type VariableView } from "@/lib/api";
-import { base, fast } from "@/lib/motion";
+import { fast } from "@/lib/motion";
 import { SHORTCUTS, ariaShortcut, useShortcut, type Shortcut } from "@/lib/shortcuts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { IconButton } from "@/components/IconButton";
 import { ImportDialog } from "@/components/ImportDialog";
-import { OriginBadge } from "@/components/OriginBadge";
 import { ShareDialog } from "@/components/ShareDialog";
 import { ShortcutKeys } from "@/components/ShortcutKeys";
-import { ActionSwapIcon, ActionSwapText } from "@/components/motion/action-swap";
 import { Surface, SurfaceBody, SurfaceDescription, SurfaceHeader, SurfaceTitle } from "@/components/Surface";
 import { VariableDialog } from "@/components/VariableDialog";
+import { VariableRow } from "@/components/VariableRow";
 
 /** Revealed values hide again after this long. */
 const REVEAL_MS = 30_000;
-const MASK = "••••••••••••";
 /** How long the copy button shows a check after copying. */
 const COPIED_MS = 1500;
-/** Rows grow in and collapse out when a variable is added or deleted. While
- * filtering (`instant`), rows appear and disappear immediately: animating many
- * heights at once on every keystroke feels laggy. */
-const rowVariants = {
-  hidden: (instant: boolean) => ({ opacity: 0, height: 0, transition: instant ? { duration: 0 } : base }),
-  shown: { opacity: 1, height: "auto", transition: base },
-};
 
 type Dialog =
   | { type: "add" }
@@ -266,7 +256,10 @@ export function VariableList({
   const shownVar = lastVarDialog.current;
 
   const visible = keys?.filter((k) => k.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
-  const own = keys?.filter((k) => !views[k]?.inheritedFrom).length ?? 0;
+  // Until the list loads, the count the project came with keeps the header and
+  // the list's size steady, so switching projects doesn't flash.
+  const total = keys?.length ?? environment.varCount;
+  const own = keys?.filter((k) => !views[k]?.inheritedFrom).length ?? environment.varCount;
   const inherited = keys?.filter((k) => views[k]?.inheritedFrom && !views[k]?.removed).length ?? 0;
   const parentName = keys?.map((k) => views[k]?.inheritedFrom ?? views[k]?.overrides).find(Boolean);
 
@@ -278,7 +271,7 @@ export function VariableList({
           icon={<KeyRound aria-hidden />}
           action={
             <div className="flex items-center gap-2">
-              {keys && keys.length > 0 && (keys.length > 6 || filterOpen) && (
+              {total > 0 && (total > 6 || filterOpen) && (
                 <div className="relative w-40">
                   <Search aria-hidden className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
                   <Input
@@ -307,7 +300,7 @@ export function VariableList({
                 </div>
               )}
               {/* An empty environment shows these in its own empty state instead. */}
-              {keys && keys.length > 0 && (
+              {total > 0 && (
                 <>
                   <WithShortcut shortcut={SHORTCUTS.importVariables}>
                     <Button variant="outline" onClick={openImport} className="bg-card">
@@ -328,7 +321,7 @@ export function VariableList({
         >
           <SurfaceTitle>{environment.name}</SurfaceTitle>
           <SurfaceDescription>
-            {keys === null
+            {keys === null && total === 0
               ? " "
               : `${own} ${own === 1 ? "variable" : "variables"}${
                   inherited ? ` · ${inherited} inherited${parentName ? ` from ${parentName}` : ""}` : ""
@@ -338,144 +331,31 @@ export function VariableList({
 
         <SurfaceBody className="overflow-hidden p-0">
           {keys === null ? (
-            <RowsSkeleton />
+            <RowsSkeleton rows={total} />
           ) : keys.length === 0 ? (
             <EmptyState label={label} onImport={openImport} onAdd={openAdd} />
           ) : (
             <ul aria-label="Variables" className="divide-y">
               <AnimatePresence initial={false} custom={instant}>
-                {visible.map((key) => {
-                  const view = views[key];
-                  const from = view?.inheritedFrom;
-                  if (view?.removed)
-                    return (
-                      <motion.li
-                        key={key}
-                        custom={instant}
-                        variants={rowVariants}
-                        initial={instant ? false : "hidden"}
-                        animate="shown"
-                        exit="hidden"
-                        className="group flex min-h-11 items-center gap-3 overflow-hidden px-4 py-1.5"
-                      >
-                        <span className="w-2/5 max-w-56 shrink-0 truncate font-mono text-[12.5px] text-muted-foreground line-through" title={key}>
-                          {key}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
-                          Removed here; {from} has it
-                        </span>
-                        <IconButton label={`Inherit ${key} from ${from} again`} onClick={() => setRemoved(key, false)}>
-                          <RotateCcw aria-hidden />
-                        </IconButton>
-                      </motion.li>
-                    );
-                  return (
-                  <motion.li
+                {visible.map((key) => (
+                  <VariableRow
                     key={key}
-                    custom={instant}
-                    variants={rowVariants}
-                    initial={instant ? false : "hidden"}
-                    animate="shown"
-                    exit="hidden"
-                    className="group flex min-h-11 items-center gap-3 overflow-hidden px-4 py-1.5"
-                  >
-                    <span
-                      className={`selectable flex w-2/5 max-w-56 shrink-0 items-center gap-1.5 truncate font-mono text-[12.5px] font-medium ${from ? "text-muted-foreground" : ""}`}
-                      title={key}
-                    >
-                      <span className="truncate">{key}</span>
-                      {view?.references && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Braces aria-label="Uses references" className="size-3.5 shrink-0 text-muted-foreground" />
-                          </TooltipTrigger>
-                          <TooltipContent>Includes other variables with {"${{ NAME }}"}; revealing shows the result.</TooltipContent>
-                        </Tooltip>
-                      )}
-                    </span>
-                    {/* Revealing rolls the mask away and the value up into place. */}
-                    <span className="min-w-28 flex-1">
-                      <ActionSwapText
-                        value={key in revealed ? "value" : "mask"}
-                        animation="roll"
-                        className="font-mono text-[12.5px]"
-                      >
-                        <span
-                          className={key in revealed ? "selectable" : "tracking-widest text-muted-foreground"}
-                          title={key in revealed ? revealed[key] : undefined}
-                        >
-                          {key in revealed
-                            ? revealed[key] || <em className="font-sans text-muted-foreground">empty</em>
-                            : MASK}
-                        </span>
-                      </ActionSwapText>
-                    </span>
-                    {from ? (
-                      <OriginBadge kind="inherited" parent={from} env={environment.name} />
-                    ) : (
-                      view?.overrides && <OriginBadge kind="own" parent={view.overrides} env={environment.name} />
-                    )}
-                    {links[key] && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            type="button"
-                            onClick={() => window.dispatchEvent(new CustomEvent("dotsafe:open-secret", { detail: links[key].id }))}
-                            className="flex max-w-40 shrink-0 items-center gap-1 rounded-full bg-primary/20 px-2 py-0.5 text-[11px] font-medium text-primary-ink outline-none hover:bg-primary/30 focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <Link2 aria-hidden className="size-3 shrink-0" />
-                            <span className="truncate">{links[key].name}</span>
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>Secret. Open it to rotate or see where it's used.</TooltipContent>
-                      </Tooltip>
-                    )}
-                    {/* Kept on its own compositing layer (will-change): WebKit otherwise
-                        fails to repaint plain icons when the fade ends next to the
-                        animated swap icons, leaving stale buttons visible. */}
-                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity will-change-[opacity] group-focus-within:opacity-100 group-hover:opacity-100">
-                      <IconButton label={key in revealed ? `Hide ${key}` : `Reveal ${key}`} onClick={() => toggleReveal(key)}>
-                        <ActionSwapIcon value={key in revealed ? "hide" : "reveal"} animation="blur" className="size-4">
-                          {key in revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-                        </ActionSwapIcon>
-                      </IconButton>
-                      <IconButton label={`Copy ${key}`} onClick={() => copy(key)}>
-                        <ActionSwapIcon value={copiedKey === key ? "copied" : "copy"} animation="blur" className="size-4">
-                          {copiedKey === key ? <Check aria-hidden /> : <Copy aria-hidden />}
-                        </ActionSwapIcon>
-                      </IconButton>
-                      {from ? (
-                        <>
-                          <IconButton label={`Override ${key} here`} onClick={() => startEdit(key)}>
-                            <Pencil aria-hidden />
-                          </IconButton>
-                          <IconButton label={`Remove ${key} here`} onClick={() => setRemoved(key, true)} className="hover:text-destructive">
-                            <Trash2 aria-hidden />
-                          </IconButton>
-                        </>
-                      ) : links[key] ? (
-                        <IconButton label={`Unlink ${key} from ${links[key].name}`} onClick={() => setUnlinking(key)}>
-                          <Unlink aria-hidden />
-                        </IconButton>
-                      ) : (
-                        <>
-                          <IconButton label={`Make ${key} a secret`} onClick={() => setSharing(key)}>
-                            <KeyRound aria-hidden />
-                          </IconButton>
-                          <IconButton label={`Edit ${key}`} onClick={() => startEdit(key)}>
-                            <Pencil aria-hidden />
-                          </IconButton>
-                        </>
-                      )}
-                      {!from && (
-                        <IconButton label={`Delete ${key}`} onClick={() => setDeleting(key)} className="hover:text-destructive">
-                          <Trash2 aria-hidden />
-                        </IconButton>
-                      )}
-                    </div>
-                  </motion.li>
-                  );
-                })}
+                    name={key}
+                    view={views[key]}
+                    secret={links[key]}
+                    environmentName={environment.name}
+                    instant={instant}
+                    value={revealed[key]}
+                    copied={copiedKey === key}
+                    onToggleReveal={() => toggleReveal(key)}
+                    onCopy={() => copy(key)}
+                    onEdit={() => startEdit(key)}
+                    onShare={() => setSharing(key)}
+                    onUnlink={() => setUnlinking(key)}
+                    onDelete={() => setDeleting(key)}
+                    onSetRemoved={(removed) => setRemoved(key, removed)}
+                  />
+                ))}
               </AnimatePresence>
               {visible.length === 0 && (
                 <li className="px-4 py-6 text-center text-muted-foreground">No variables match “{filter}”.</li>
@@ -591,10 +471,12 @@ function EmptyState({ label, onImport, onAdd }: { label: string; onImport: () =>
   );
 }
 
-function RowsSkeleton() {
+/** Holds the list's place while it loads. Loading usually takes a few
+ * milliseconds, so the bars only fade in when it's slow. */
+function RowsSkeleton({ rows }: { rows: number }) {
   return (
-    <div aria-hidden className="divide-y">
-      {[0, 1, 2].map((i) => (
+    <div aria-hidden className="animate-in fade-in-0 fill-mode-backwards delay-200 duration-200 divide-y">
+      {Array.from({ length: Math.min(Math.max(rows, 3), 24) }, (_, i) => (
         <div key={i} className="flex h-11 items-center gap-3 px-4">
           <Skeleton className="h-3.5 w-40" />
           <Skeleton className="h-3.5 w-28" />
