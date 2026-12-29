@@ -76,6 +76,14 @@ addProject("my-api", {
   production: { DATABASE_URL: "postgres://prod.example.com/app" },
 });
 addProject("marketing-site", { development: {} });
+// `?large` adds ten projects, two with 88 variables, to check that switching stays quick.
+if (new URLSearchParams(location.search).has("large"))
+  for (let p = 1; p <= 10; p++) {
+    const vars = Object.fromEntries(
+      Array.from({ length: p <= 2 ? 88 : 12 }, (_, i) => [`SERVICE_${String(i + 1).padStart(2, "0")}_KEY`, `value-${i + 1}`]),
+    );
+    addProject(`service-${String(p).padStart(2, "0")}`, { development: vars, production: vars });
+  }
 
 // Shared secrets. A linked variable is stored in `vars` as LINK + secret id.
 const LINK = "\u0000secret:";
