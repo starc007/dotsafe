@@ -3,8 +3,9 @@
 //!
 //! A version moves through `pending` (staged, not used yet) → `current`
 //! (what linked variables resolve to) → `previous` (still valid while the
-//! old value is being revoked) → `retired`. Versions merge by id, and each
-//! version's state by its own stamp, so two devices rotating at once still
+//! old value is being revoked) → `retired`. Only retiring moves a value out
+//! of `previous`: until then it may still work, so rotating again or rolling
+//! back never drops it from sight. Versions merge by id, and each version's state by its own stamp, so two devices rotating at once still
 //! converge.
 
 use std::collections::BTreeMap;
@@ -137,15 +138,20 @@ impl Secret {
     }
 
     /// Makes the staged value current. The old current value becomes
-    /// previous: still listed as valid until it's retired. Older previous
-    /// values have now been replaced twice, so they're retired.
+    /// previous: still listed as valid until it's retired, along with any
+    /// older ones nobody has revoked yet. A version with the same value as
+    /// the new current one (it was restored) has nothing left to revoke, so
+    /// it's retired.
     pub fn promote(&mut self, stamp: Stamp) -> Result<()> {
-        let (pending, _) = self.pending().ok_or_else(|| Error::Invalid("there's no staged value to promote".into()))?;
+        let (pending, staged) =
+            self.pending().ok_or_else(|| Error::Invalid("there's no staged value to promote".into()))?;
+        let value = staged.value.clone().map(Zeroizing::new);
         for (id, version) in self.versions.iter_mut() {
+            let same = version.value.as_deref() == value.as_ref().map(|v| v.as_str());
             let next = match version.state {
                 _ if *id == pending => VersionState::Current,
+                VersionState::Current | VersionState::Previous if same => VersionState::Retired,
                 VersionState::Current => VersionState::Previous,
-                VersionState::Previous => VersionState::Retired,
                 _ => continue,
             };
             version.state = next;
@@ -165,14 +171,15 @@ impl Secret {
         Ok(())
     }
 
-    /// Goes back to the most recent previous value; the current one is retired.
+    /// Goes back to the most recent previous value. The one it replaces
+    /// becomes previous: it may still work, so it's kept until it's retired.
     pub fn roll_back(&mut self, stamp: Stamp) -> Result<()> {
         let (current, _) = self.current().ok_or_else(|| Error::Invalid("there's no current value".into()))?;
         let (previous, _) = self
             .latest(VersionState::Previous)
             .filter(|(_, v)| v.value.is_some())
             .ok_or_else(|| Error::Invalid("there's no previous value to go back to".into()))?;
-        for (id, state) in [(current, VersionState::Retired), (previous, VersionState::Current)] {
+        for (id, state) in [(current, VersionState::Previous), (previous, VersionState::Current)] {
             let version = self.versions.get_mut(&id).expect("version exists");
             version.state = state;
             version.changed = stamp;
@@ -191,6 +198,30 @@ impl Secret {
         }
         self.tidy(stamp);
         retired
+    }
+
+    /// Marks one previous value as revoked, leaving any others. Returns
+    /// whether it was there.
+    pub fn retire_version(&mut self, id: Uuid, stamp: Stamp) -> bool {
+        let Some(version) = self.versions.get_mut(&id).filter(|v| v.state == VersionState::Previous) else {
+            return false;
+        };
+        version.state = VersionState::Retired;
+        version.changed = stamp;
+        self.tidy(stamp);
+        true
+    }
+
+    /// Replaces a leaked value: the new one goes live and the leaked one is
+    /// retired at once. Older previous values stay, since they didn't leak
+    /// and may still need revoking.
+    pub fn replace_leaked(&mut self, value: impl Into<String>, note: Option<String>, stamp: Stamp) -> Result<Uuid> {
+        let leaked = self.current().map(|(id, _)| id);
+        let id = self.rotate(value, note, stamp)?;
+        if let Some(leaked) = leaked {
+            self.retire_version(leaked, stamp);
+        }
+        Ok(id)
     }
 
     /// Stages and promotes in one step.
@@ -410,7 +441,9 @@ mod tests {
         s.rotate("two", None, at(4)).unwrap();
         s.roll_back(at(5)).unwrap();
         assert_eq!(s.current_value(), Some("one"));
-        assert!(s.roll_back(at(6)).is_err(), "nothing previous left");
+        assert_eq!(states(&s)[0], (Some("two"), VersionState::Previous), "it may still work");
+        assert_eq!(s.retire_previous(at(6)), 1);
+        assert!(s.roll_back(at(7)).is_err(), "nothing previous left");
     }
 
     #[test]
@@ -436,8 +469,10 @@ mod tests {
         for i in 1..=12u64 {
             s.rotate(format!("v{i}"), None, at(1 + i)).unwrap();
         }
-        let kept = s.versions().iter().filter(|(_, v)| v.value.is_some()).count();
-        assert!(kept <= HISTORY + 1, "kept {kept}");
+        let kept = |s: &Secret| s.versions().iter().filter(|(_, v)| v.value.is_some()).count();
+        assert_eq!(kept(&s), 13, "none were retired, so each may still need revoking");
+        s.retire_previous(at(14));
+        assert_eq!(kept(&s), HISTORY);
         assert_eq!(s.current_value(), Some("v12"));
     }
 

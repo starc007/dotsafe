@@ -251,6 +251,106 @@ fn leaked_keys_are_revoked_straight_away() {
     assert_eq!(states(&secret(&s.vault, s.secret))[1].1, VersionState::Retired);
 }
 
+/// The key ids revoked at the fake OpenAI, in order.
+fn revoked(fake: &Fake) -> Vec<String> {
+    let deletes = fake.seen().into_iter().filter(|r| r.method == "DELETE");
+    deletes.map(|r| r.path.rsplit('/').next().unwrap().to_string()).collect()
+}
+
+/// OpenAI issuing `sk-1`, `sk-2`… with ids `svc_1`, `svc_2`…
+fn counting_openai() -> Fake {
+    let made = Mutex::new(0);
+    Fake::start(move |method, path, _| match (method, path) {
+        ("POST", "/organization/projects/proj_1/service_accounts") => {
+            let mut n = made.lock().unwrap();
+            *n += 1;
+            (200, json!({ "id": format!("svc_{n}"), "api_key": { "id": "key_x", "value": format!("sk-{n}") } }))
+        }
+        _ => (200, json!({})),
+    })
+}
+
+#[test]
+fn rotating_twice_still_revokes_both_old_keys() {
+    let s = setup("openai", &[("project_id", "proj_1")], &[]);
+    let fake = counting_openai();
+    let client = Client::with_base_for_tests(&fake.url);
+    for _ in 0..2 {
+        rotate::rotate(&s.vault, &client, s.device, s.secret, None, false, None).unwrap();
+    }
+    assert!(revoked(&fake).is_empty());
+    assert_eq!(rotate::retire(&s.vault, &client, s.device, s.secret, false, false).unwrap(), 2);
+    let mut ids = revoked(&fake);
+    ids.sort();
+    assert_eq!(ids, ["old-key-id", "svc_1"]);
+}
+
+#[test]
+fn a_key_that_cant_be_revoked_stays_previous_and_the_rest_are_retired() {
+    let s = setup("openai", &[("project_id", "proj_1")], &[]);
+    let fake = Fake::start(|method, path, _| match (method, path) {
+        ("POST", "/organization/projects/proj_1/service_accounts") => {
+            (200, json!({ "id": "svc_new", "api_key": { "id": "key_x", "value": "sk-new" } }))
+        }
+        ("DELETE", p) if p.ends_with("/svc_middle") => (500, json!({ "error": { "message": "try later" } })),
+        _ => (200, json!({})),
+    });
+    let client = Client::with_base_for_tests(&fake.url);
+    let mut stored = secret(&s.vault, s.secret);
+    let middle = stored.rotate("sk-middle", None, s.vault.stamp(s.device)).unwrap();
+    s.vault.put(Record::Secret(stored)).unwrap();
+    let mut b = binding(&s.vault, s.secret);
+    b.keys.insert(middle, "svc_middle".into());
+    s.vault.put(Record::Binding(b)).unwrap();
+    rotate::rotate(&s.vault, &client, s.device, s.secret, None, false, None).unwrap();
+
+    assert!(rotate::retire(&s.vault, &client, s.device, s.secret, false, false).is_err());
+    let after = states(&secret(&s.vault, s.secret));
+    assert!(after.contains(&("sk-middle".into(), VersionState::Previous)), "{after:?}");
+    assert!(after.contains(&("old-key".into(), VersionState::Retired)), "{after:?}");
+}
+
+#[test]
+fn a_leak_revokes_only_the_leaked_key() {
+    let s = setup("openai", &[("project_id", "proj_1")], &[]);
+    let fake = counting_openai();
+    let client = Client::with_base_for_tests(&fake.url);
+    rotate::rotate(&s.vault, &client, s.device, s.secret, None, false, None).unwrap();
+    rotate::rotate(&s.vault, &client, s.device, s.secret, None, true, None).unwrap();
+    assert_eq!(revoked(&fake), ["svc_1"]);
+    let stored = secret(&s.vault, s.secret);
+    assert!(states(&stored).contains(&("old-key".into(), VersionState::Previous)), "still to be revoked");
+}
+
+#[test]
+fn rolled_back_and_restored_keys_are_revoked_by_the_right_id() {
+    let s = setup("openai", &[("project_id", "proj_1")], &[]);
+    let fake = counting_openai();
+    let client = Client::with_base_for_tests(&fake.url);
+    let rotate_once = || rotate::rotate(&s.vault, &client, s.device, s.secret, None, false, None).unwrap();
+    let retire = || rotate::retire(&s.vault, &client, s.device, s.secret, false, false).unwrap();
+    let old = secret(&s.vault, s.secret).current().unwrap().0;
+
+    // Rolled back: the new key still works at OpenAI, so retiring revokes it.
+    rotate_once();
+    let mut stored = secret(&s.vault, s.secret);
+    stored.roll_back(s.vault.stamp(s.device)).unwrap();
+    s.vault.put(Record::Secret(stored)).unwrap();
+    retire();
+    assert_eq!(revoked(&fake), ["svc_1"]);
+
+    // Restored: a new version of the same key, whose id is found by its value.
+    rotate_once();
+    let mut stored = secret(&s.vault, s.secret);
+    stored.restore(old, s.vault.stamp(s.device)).unwrap();
+    s.vault.put(Record::Secret(stored)).unwrap();
+    retire();
+    assert_eq!(revoked(&fake), ["svc_1", "svc_2"], "never the live key");
+    rotate_once();
+    retire();
+    assert_eq!(revoked(&fake), ["svc_1", "svc_2", "old-key-id"]);
+}
+
 #[test]
 fn cloudflare_rolls_go_live_at_once_because_the_old_token_is_dead() {
     let s = setup("cloudflare_token", &[], &[("token_id", "tok_1")]);
