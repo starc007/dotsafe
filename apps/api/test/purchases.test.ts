@@ -90,6 +90,69 @@ describe("purchase webhooks", () => {
     expect(row("SELECT key_hash FROM licenses").key_hash).toBe(await hashKey(sentKey()));
   });
 
+  it("sends the key later when the Worker died mid-send, without marking the webhook handled", async () => {
+    await deliver("payment.succeeded", payment);
+    // As left by a Worker that claimed the email and never finished.
+    t.sent.length = 0;
+    t.sqlite.exec("DELETE FROM webhook_events");
+    t.sqlite.prepare("UPDATE licenses SET emailed_at = NULL, email_claimed_at = ?").run(new Date().toISOString());
+
+    expect((await deliver("payment.succeeded", payment, "msg_died")).status).toBe(500);
+    expect(t.sent).toHaveLength(0);
+    expect(row("SELECT count(*) AS n FROM webhook_events").n).toBe(0);
+
+    t.sqlite.prepare("UPDATE licenses SET email_claimed_at = ?").run(new Date(Date.now() - 3 * 60_000).toISOString());
+    expect((await deliver("payment.succeeded", payment, "msg_died")).status).toBe(200);
+    expect(t.sent).toHaveLength(1);
+    expect(row("SELECT key_hash FROM licenses").key_hash).toBe(await hashKey(sentKey()));
+  });
+
+  it("never replaces a key that's already on a device", async () => {
+    await deliver("payment.succeeded", payment);
+    await app.request(post("/v1/licenses/activate", { license_key: sentKey() }), undefined, t.env);
+    // Sent, but the record of it was lost.
+    t.sqlite.exec("UPDATE licenses SET emailed_at = NULL, email_claimed_at = NULL");
+    expect((await deliver("payment.succeeded", payment)).status).toBe(200);
+    expect(t.sent).toHaveLength(1);
+    expect(row("SELECT key_hash FROM licenses").key_hash).toBe(await hashKey(sentKey()));
+  });
+
+  it("counts a refund once when its delivery is retried after a failure", async () => {
+    await deliver("payment.succeeded", payment);
+    const refund = { refund_id: "ref_1", payment_id: "pay_1", amount: 2500, created_at: "2026-11-04T00:00:00Z" };
+    await deliver("refund.succeeded", refund, "msg_refund");
+    // Marking it handled failed, so Dodo sends it again.
+    t.sqlite.exec("DELETE FROM webhook_events");
+    await deliver("refund.succeeded", refund, "msg_refund");
+    expect(row("SELECT refunded_amount FROM purchases").refunded_amount).toBe(2500);
+    expect(row("SELECT revoked_at FROM licenses").revoked_at).toBeNull();
+  });
+
+  it("doesn't email a key when the full refund came before the payment", async () => {
+    await deliver("refund.succeeded", { refund_id: "ref_1", payment_id: "pay_1", amount: 4900, created_at: "2026-11-04T00:00:00Z" });
+    expect((await deliver("payment.succeeded", payment)).status).toBe(200);
+    expect(t.sent).toHaveLength(0);
+    expect(row("SELECT revoked_at, revoked_reason FROM licenses")).toEqual({ revoked_at: "2026-11-04T00:00:00Z", revoked_reason: "refund" });
+  });
+
+  it("doesn't email a key on the retry when it was refunded meanwhile", async () => {
+    const send = t.env.EMAIL.send;
+    t.env.EMAIL.send = async () => {
+      throw new Error("email service down");
+    };
+    await deliver("payment.succeeded", payment, "msg_retry");
+    await deliver("refund.succeeded", { refund_id: "ref_1", payment_id: "pay_1", amount: null, created_at: "2026-11-04T00:00:00Z" });
+    t.env.EMAIL.send = send;
+    expect((await deliver("payment.succeeded", payment, "msg_retry")).status).toBe(200);
+    expect(t.sent).toHaveLength(0);
+  });
+
+  it("still emails the key of a free order", async () => {
+    await deliver("payment.succeeded", { ...payment, total_amount: 0 });
+    expect(t.sent).toHaveLength(1);
+    expect(row("SELECT revoked_at FROM licenses").revoked_at).toBeNull();
+  });
+
   it("ignores payments for other products", async () => {
     await deliver("payment.succeeded", { ...payment, product_cart: [{ product_id: "pdt_other", quantity: 1 }] });
     expect(row("SELECT count(*) AS n FROM licenses").n).toBe(0);

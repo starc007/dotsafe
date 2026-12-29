@@ -32,13 +32,13 @@ webhooks.post("/dodo", async (c) => {
   if (await db.seen(id)) return c.json({ received: true });
 
   // Never log a license key, email or name: ids only.
-  const handled = await handle(c.env, parseEvent(body));
+  const handled = await handle(c.env, id, parseEvent(body));
   console.log(JSON.stringify({ webhook: body.type, id, ...handled }));
   await db.handled(id, String(body.type));
   return c.json({ received: true });
 });
 
-async function handle(env: Env, event: DotsafeEvent): Promise<Record<string, unknown>> {
+async function handle(env: Env, webhookId: string, event: DotsafeEvent): Promise<Record<string, unknown>> {
   const db = records(env.DB);
   switch (event.kind) {
     case "payment": {
@@ -57,9 +57,9 @@ async function handle(env: Env, event: DotsafeEvent): Promise<Record<string, unk
     }
 
     case "refund": {
-      const full = await db.refund(event.paymentId, event.amount, event.at);
+      await db.saveRefund(event.refundId ?? `webhook:${webhookId}`, event.paymentId, event.amount, event.at);
       // A partial refund keeps the license; a full one ends it.
-      if (full) await db.revokeForPayment(event.paymentId, "refund", event.at);
+      const full = await db.applyRefunds(event.paymentId);
       return { payment_id: event.paymentId, refund_id: event.refundId, revoked: full };
     }
 

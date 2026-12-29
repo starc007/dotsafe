@@ -21,8 +21,8 @@ Keys are dotsafe's own, so changing payment providers never touches one: only th
 - A key is `DOTSAFE-` and four groups of five characters from a 32-letter alphabet without look-alikes: 100 random bits (`src/keys.ts`).
 - D1 stores only its SHA-256 hash and last four characters (for support: "the key ending in 7KQ2"). A leaked database exposes no working key. The email is the only copy, so a lost key means issuing a new license.
 - Each license allows 2 devices (`DEVICE_LIMIT` in `src/issue.ts`). Activation takes a slot in one statement, so two at once can't both take the last one.
-- A paid order (`payment.succeeded` for `DODO_PRODUCT_ID`) issues one license per payment and emails the key once (`src/issue.ts`). Claiming the email and setting the key happen together; if sending fails, Dodo's retry sends a fresh key, since nobody received the first.
-- A full refund revokes the license; a partial one doesn't. Disputes are recorded.
+- A paid order (`payment.succeeded` for `DODO_PRODUCT_ID`) issues one license per payment and emails the key once (`src/issue.ts`). Claiming the email and setting the key happen together; if sending fails, Dodo's retry sends a fresh key, since nobody received the first. A send that never finished (the Worker died) counts as abandoned after two minutes, and until then the webhook answers 500 so Dodo keeps retrying.
+- A full refund revokes the license; a partial one doesn't. Refunds are added up by id, so a retried one counts once, and one that arrives before its payment still revokes the license, whose key is then never emailed. Disputes are recorded.
 
 ### Giving a license away
 
@@ -46,6 +46,7 @@ The code is public, so anyone can script these routes. So (`src/limits.ts`, bind
 D1 (schema in `migrations/`) holds:
 
 - **purchases**: payment id, customer id, email, name, amount (smallest currency unit) and currency, paid date, and any refund or dispute.
+- **refunds**: refund id, its payment, amount and date.
 - **licenses**: id, key hash and last four characters, email and name, `purchase` or `manual`, the payment, device limit, when it was emailed, and when and why it was revoked.
 - **activations**: device instance id, its license, the device name, when it was activated, last checked in and deactivated.
 - **webhook_events**: ids of handled webhooks, so Dodo's retries apply once.
