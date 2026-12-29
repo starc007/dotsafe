@@ -25,6 +25,9 @@ export type LicenseRow = {
   revoked_at: string | null;
 };
 
+/** How long a send may take before a retry counts it as abandoned. */
+const EMAIL_CLAIM_MS = 2 * 60 * 1000;
+
 const now = () => new Date().toISOString();
 
 export function records(db: D1Database) {
@@ -55,19 +58,33 @@ export function records(db: D1Database) {
         .run();
     },
 
-    /** Adds a refund and returns whether the payment is now fully refunded. */
-    async refund(paymentId: string, amount: number | null, at: string) {
+    /** Records a refund, once per id. Its payment may not have arrived yet. */
+    async saveRefund(refundId: string, paymentId: string, amount: number | null, at: string) {
+      await db
+        .prepare("INSERT OR IGNORE INTO refunds (refund_id, payment_id, amount, refunded_at) VALUES (?, ?, ?, ?)")
+        .bind(refundId, paymentId, amount, at)
+        .run();
+    },
+
+    /** Adds up a payment's refunds and, if they cover all of it, revokes its
+     * license. Returns whether they do. Runs after a refund and again when a
+     * license is created, so their order doesn't matter. */
+    async applyRefunds(paymentId: string) {
       await db
         .prepare(
-          "UPDATE purchases SET refunded_amount = COALESCE(refunded_amount, 0) + COALESCE(?, amount), refunded_at = ? WHERE payment_id = ?",
+          `UPDATE purchases SET
+             refunded_amount = (SELECT SUM(COALESCE(r.amount, purchases.amount)) FROM refunds r WHERE r.payment_id = purchases.payment_id),
+             refunded_at = (SELECT MAX(r.refunded_at) FROM refunds r WHERE r.payment_id = purchases.payment_id)
+           WHERE payment_id = ? AND EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = purchases.payment_id)`,
         )
-        .bind(amount, at, paymentId)
-        .run();
-      const row = await db
-        .prepare("SELECT refunded_amount >= amount AS full FROM purchases WHERE payment_id = ?")
         .bind(paymentId)
-        .first<{ full: number }>();
-      return row?.full === 1;
+        .run();
+      const full = await db
+        .prepare("SELECT refunded_at FROM purchases WHERE payment_id = ? AND refunded_amount >= amount")
+        .bind(paymentId)
+        .first<{ refunded_at: string }>();
+      if (full) await this.revokeForPayment(paymentId, "refund", full.refunded_at);
+      return full !== null;
     },
 
     async dispute(paymentId: string, at: string) {
@@ -107,19 +124,43 @@ export function records(db: D1Database) {
     /** Claims the license email and sets the key it will carry, in one
      * statement: the email goes out once even if two deliveries race, and the
      * stored hash is always the key that was sent. Replacing the key is safe
-     * because an unclaimed license's key never reached anyone. False if the
-     * email was already sent (or is being sent). */
-    async claimEmail(licenseId: string, keyHash: string, keyHint: string) {
+     * because an unsent license's key never reached anyone; one that's on a
+     * device did, so it's left alone. A claim older than `EMAIL_CLAIM_MS` was
+     * abandoned (the Worker died mid-send) and can be taken over. Otherwise
+     * says why not: already sent, being sent now, or revoked. */
+    async claimEmail(licenseId: string, keyHash: string, keyHint: string): Promise<"claimed" | "already" | "sending" | "revoked"> {
       const res = await db
-        .prepare("UPDATE licenses SET emailed_at = ?, key_hash = ?, key_hint = ? WHERE id = ? AND emailed_at IS NULL")
-        .bind(now(), keyHash, keyHint, licenseId)
+        .prepare(
+          `UPDATE licenses SET email_claimed_at = ?, key_hash = ?, key_hint = ?
+           WHERE id = ? AND emailed_at IS NULL AND revoked_at IS NULL
+             AND (email_claimed_at IS NULL OR email_claimed_at < ?)
+             AND NOT EXISTS (SELECT 1 FROM activations a WHERE a.license_id = licenses.id)`,
+        )
+        .bind(now(), keyHash, keyHint, licenseId, new Date(Date.now() - EMAIL_CLAIM_MS).toISOString())
         .run();
-      return res.meta.changes > 0;
+      if (res.meta.changes > 0) return "claimed";
+      const row = await db
+        .prepare(
+          `SELECT revoked_at, emailed_at IS NOT NULL OR EXISTS (SELECT 1 FROM activations a WHERE a.license_id = licenses.id) AS sent
+           FROM licenses WHERE id = ?`,
+        )
+        .bind(licenseId)
+        .first<{ revoked_at: string | null; sent: number }>();
+      if (row?.sent) return "already";
+      return row?.revoked_at ? "revoked" : "sending";
     },
 
-    /** Gives the claim back after a failed send, so a retry tries again. */
-    async releaseEmail(licenseId: string) {
-      await db.prepare("UPDATE licenses SET emailed_at = NULL WHERE id = ?").bind(licenseId).run();
+    /** Records that the email carrying this key went out. */
+    async emailSent(licenseId: string, keyHash: string) {
+      await db.prepare("UPDATE licenses SET emailed_at = ? WHERE id = ? AND key_hash = ?").bind(now(), licenseId, keyHash).run();
+    },
+
+    /** Gives this key's claim back after a failed send, so a retry tries again. */
+    async releaseEmail(licenseId: string, keyHash: string) {
+      await db
+        .prepare("UPDATE licenses SET email_claimed_at = NULL WHERE id = ? AND key_hash = ? AND emailed_at IS NULL")
+        .bind(licenseId, keyHash)
+        .run();
     },
 
     async revokeForPayment(paymentId: string, reason: string, at: string) {
