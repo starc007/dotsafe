@@ -139,6 +139,12 @@ impl Config {
         }
     }
 
+    /// This config for the same vault after a move: what's left to rotate
+    /// moves with it.
+    pub fn moved_from(self, old: &Config) -> Config {
+        Config { rotation_queue: old.rotation_queue.clone(), share_queue: old.share_queue.clone(), ..self }
+    }
+
     /// A config for a vault in `s3`, cached locally, keeping this machine's
     /// device id and settings.
     pub fn for_s3(s3: S3Location) -> Result<Config> {

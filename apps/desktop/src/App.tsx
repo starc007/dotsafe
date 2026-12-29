@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { api, message, type Status } from "@/lib/api";
+import { useUnsavedRecoveryKey } from "@/lib/recoveryKey";
 import { Activate } from "@/screens/Activate";
 import { Setup } from "@/screens/Setup";
 import { Recovery } from "@/screens/Recovery";
@@ -30,7 +31,11 @@ type Screen =
 const ONBOARDING = new Set<Screen["name"]>(["activate", "setup", "recovery", "locked", "new-password"]);
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>({ name: "loading" });
+  const [current, setScreen] = useState<Screen>({ name: "loading" });
+  // Locking doesn't take away a recovery key that isn't saved yet.
+  const unsavedKey = useUnsavedRecoveryKey();
+  const screen: Screen =
+    current.name === "locked" && unsavedKey ? { name: "recovery", recoveryKey: unsavedKey } : current;
 
   const refresh = useCallback(async () => {
     try {
@@ -107,7 +112,7 @@ function CurrentScreen({
         />
       );
     case "recovery":
-      return <Recovery recoveryKey={screen.recoveryKey} onDone={() => setScreen({ name: "vault" })} />;
+      return <Recovery recoveryKey={screen.recoveryKey} onDone={refresh} />;
     case "locked":
       // Re-check status: a recovery-key unlock must set a new password first.
       return (

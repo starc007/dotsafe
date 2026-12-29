@@ -1,6 +1,9 @@
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use dotsafe_core::store::{Cond, Object, Put, Store};
 use dotsafe_core::{
     DeviceKey, EnrollmentCode, Environment, Error, FolderStore, KdfParams, Project, Record, RecoveryKey, Vault,
 };
@@ -136,6 +139,63 @@ fn concurrent_header_changes_both_survive() {
 
     assert!(Vault::unlock(store(dir.path()), "pw-from-a").is_ok(), "A's password change wasn't lost");
     assert!(Vault::unlock_with_device(store(dir.path()), laptop, &key).is_ok(), "B's device slot wasn't lost");
+}
+
+/// A folder that refuses record writes while `down`.
+struct FlakyStore {
+    inner: FolderStore,
+    down: Arc<AtomicBool>,
+}
+
+impl Store for FlakyStore {
+    fn location(&self) -> String {
+        self.inner.location()
+    }
+    fn list(&self, dir: &str) -> dotsafe_core::Result<Vec<String>> {
+        self.inner.list(dir)
+    }
+    fn get(&self, key: &str) -> dotsafe_core::Result<Option<Object>> {
+        self.inner.get(key)
+    }
+    fn put(&self, key: &str, bytes: &[u8], cond: Cond) -> dotsafe_core::Result<Put> {
+        if key.starts_with("records/") && self.down.load(Ordering::Relaxed) {
+            return Err(std::io::Error::other("disk full").into());
+        }
+        self.inner.put(key, bytes, cond)
+    }
+    fn delete(&self, key: &str) -> dotsafe_core::Result<()> {
+        self.inner.delete(key)
+    }
+}
+
+#[test]
+fn a_re_seal_cut_short_still_returns_the_recovery_key() {
+    let (dir, first, old_recovery, env) = setup();
+    let (laptop, phone) = (Uuid::new_v4(), Uuid::new_v4());
+    first.enroll_device(laptop, "Laptop").unwrap();
+    first.enroll_device(phone, "Phone").unwrap();
+
+    let down = Arc::new(AtomicBool::new(true));
+    let flaky = FlakyStore { inner: store(dir.path()), down: down.clone() };
+    let mut vault = Vault::unlock(flaky, "pw-original").unwrap();
+    // The old recovery key is dead once the header is written, so this must
+    // hand over the new one even though no record could be re-sealed.
+    let recovery = vault.revoke_device(laptop, "pw-original", FAST).unwrap();
+    assert!(vault.reseal_pending());
+    assert_eq!(record_epoch(dir.path(), env.id), 1);
+    assert!(vault.get(env.id).unwrap().is_some(), "records under the old key still open");
+
+    // Removing another device first finishes that, or changes nothing.
+    let before = header(dir.path());
+    assert!(vault.revoke_device(phone, "pw-original", FAST).is_err());
+    assert_eq!(header(dir.path()), before);
+
+    down.store(false, Ordering::Relaxed);
+    assert!(Vault::unlock_with_recovery(store(dir.path()), &old_recovery).is_err());
+    let reopened = Vault::unlock_with_recovery(store(dir.path()), &recovery).unwrap();
+    assert!(!reopened.reseal_pending(), "the next unlock finishes it");
+    assert_eq!(record_epoch(dir.path(), env.id), 2);
+    assert!(reopened.get(env.id).unwrap().is_some());
 }
 
 #[test]

@@ -160,39 +160,47 @@ pub fn spawn_backups<R: Runtime>(state: AppState, app: AppHandle<R>) {
 }
 
 /// Moves the vault to an empty folder: copies it, checks the copy opens,
-/// then switches this Mac to it. The old copy is left where it was.
+/// then switches this Mac to it. The old copy is left where it was. Holds the
+/// vault to itself throughout, so nothing is saved to the old copy meanwhile.
 #[tauri::command]
 pub async fn move_vault_to_folder(state: State<'_, AppState>, path: String) -> CmdResult<String> {
     let path = PathBuf::from(path.trim());
     if !path.is_absolute() {
         return Err(CmdError::other("Choose a folder."));
     }
-    let inner = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || -> CmdResult<String> {
-        let (vault, old) = {
-            let s = inner.0.lock().map_err(|_| CmdError::other("Internal error."))?;
-            s.vault()?;
-            (s.vault.clone().expect("checked above"), s.config()?.clone())
-        };
-        if old.is_remote() {
-            vault.sync().map_err(|e| CmdError::other(format!("Sync first so nothing is left behind: {e}")))?;
-        }
-        std::fs::create_dir_all(&path).map_err(|e| CmdError::other(e.to_string()))?;
-        backup::copy_to_empty(vault.store(), &FolderStore::new(&path)).map_err(|e| match e {
-            dotsafe_core::Error::AlreadyExists(_) => CmdError::other("That folder already holds a vault. Pick an empty one."),
-            e => e.into(),
-        })?;
-        let moved = Vault::unlock_with_session_key(FolderStore::new(&path), &vault.session_key())
-            .map_err(|e| CmdError::other(format!("The copy doesn't open ({e}); nothing was switched.")))?;
-        moved.list()?;
-        let config = Config::for_vault(path);
-        config.save()?;
-        let mut s = inner.0.lock().map_err(|_| CmdError::other("Internal error."))?;
-        s.config = Some(config);
-        s.vault = Some(Arc::new(moved));
-        s.sync = Default::default();
-        Ok(old.describe_location())
-    })
-    .await
-    .map_err(|e| CmdError::other(e.to_string()))?
+    let left_behind = |e: dotsafe_core::Error| CmdError::other(format!("Sync first so nothing is left behind: {e}"));
+    // The long sync runs off the session lock; the one below, holding it, only
+    // has what was saved since.
+    let remote = state.run(|s| Ok(if s.config()?.is_remote() { s.shared_vault() } else { None })).await?;
+    if let Some(vault) = remote {
+        tauri::async_runtime::spawn_blocking(move || vault.sync())
+            .await
+            .map_err(|e| CmdError::other(e.to_string()))?
+            .map_err(left_behind)?;
+    }
+    state
+        .run_exclusive(move |s| {
+            let old = s.config()?.clone();
+            let vault = s.vault()?;
+            if old.is_remote() {
+                vault.sync().map_err(left_behind)?;
+            }
+            std::fs::create_dir_all(&path).map_err(|e| CmdError::other(e.to_string()))?;
+            backup::copy_to_empty(vault.store(), &FolderStore::new(&path)).map_err(|e| match e {
+                dotsafe_core::Error::AlreadyExists(_) => {
+                    CmdError::other("That folder already holds a vault. Pick an empty one.")
+                }
+                e => e.into(),
+            })?;
+            let moved = Vault::unlock_with_session_key(FolderStore::new(&path), &vault.session_key())
+                .map_err(|e| CmdError::other(format!("The copy doesn't open ({e}); nothing was switched.")))?;
+            moved.list()?;
+            let config = Config::for_vault(path).moved_from(&old);
+            config.save()?;
+            s.config = Some(config);
+            s.vault = Some(Arc::new(moved));
+            s.sync = Default::default();
+            Ok(old.describe_location())
+        })
+        .await
 }

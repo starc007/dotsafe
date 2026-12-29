@@ -47,7 +47,10 @@ pub struct Session {
     /// The token of the share just created, until it's copied and its
     /// dialog closes. Shown once, never saved.
     pub share_token: Option<Zeroizing<String>>,
-    /// Set while a re-key waits for the vault to itself: background jobs
+    /// Touch ID was offered but this Mac's key is gone or no longer opens the
+    /// vault: the next password unlock makes a new one.
+    pub touch_id_broken: bool,
+    /// Set while a re-key or a move waits for the vault to itself: background jobs
     /// stop taking it ([`Session::shared_vault`]).
     pub rekeying: bool,
 }
@@ -65,6 +68,7 @@ impl Default for Session {
             agent_grants: Grants::default(),
             enrollment_code: None,
             share_token: None,
+            touch_id_broken: false,
             rekeying: false,
         }
     }

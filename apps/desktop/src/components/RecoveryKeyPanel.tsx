@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ActionSwapIcon, ActionSwapText } from "@/components/motion/action-swap";
 import { SurfaceFooter } from "@/components/Surface";
+import { recoveryKeySaved } from "@/lib/recoveryKey";
 
 /** Shows a new recovery key once, with copy, and waits for the user to confirm they saved it. */
 export function RecoveryKeyPanel({
@@ -19,6 +20,11 @@ export function RecoveryKeyPanel({
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const checkboxId = useId();
+
+  function done() {
+    recoveryKeySaved();
+    onDone();
+  }
 
   async function copy() {
     await navigator.clipboard.writeText(recoveryKey);
@@ -55,7 +61,7 @@ export function RecoveryKeyPanel({
         </Label>
       </div>
       <SurfaceFooter className="pt-1">
-        <Button size="lg" className="px-4" disabled={!saved} onClick={onDone}>
+        <Button size="lg" className="px-4" disabled={!saved} onClick={done}>
           {doneLabel}
         </Button>
       </SurfaceFooter>

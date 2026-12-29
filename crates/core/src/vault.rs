@@ -451,8 +451,17 @@ impl Vault {
     /// what's written from now on. Needs the password, which is set again for
     /// the new key; the recovery key is replaced, and the new one returned to
     /// show once. Other devices' Touch ID unlock needs the password once.
+    ///
+    /// Once the header has the new key the device is out and the old recovery
+    /// key is dead, so nothing after that is an error: re-sealing that's cut
+    /// short ([`Vault::reseal_pending`]) finishes at the next unlock.
     pub fn revoke_device(&mut self, device_id: Uuid, password: &str, params: KdfParams) -> Result<RecoveryKey> {
         self.check_password(password)?;
+        // Only one earlier key is kept here, so a re-seal cut short before
+        // has to finish first, or its records couldn't be read.
+        if self.reseal_pending() {
+            self.finish_rekey()?;
+        }
         let new_key = SecretKey::generate()?;
         let old_key = self.vault_key.clone();
         let old_epoch = self.epoch();
@@ -463,8 +472,14 @@ impl Vault {
         self.previous = Some((old_epoch, old_key.derive(RECORDS_KEY_INFO)));
         self.records_key = new_key.derive(RECORDS_KEY_INFO);
         self.vault_key = new_key;
-        self.finish_rekey()?;
+        let _ = self.finish_rekey();
         Ok(recovery)
+    }
+
+    /// Whether some records may still be sealed with the key from before the
+    /// last device was removed.
+    pub fn reseal_pending(&self) -> bool {
+        self.previous.is_some()
     }
 
     /// Re-seals every record (and the head) under the current key, then drops

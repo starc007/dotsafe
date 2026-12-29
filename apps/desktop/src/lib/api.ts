@@ -1,5 +1,6 @@
 // Typed wrappers around the Rust commands in src-tauri/src/commands.rs.
 import { invoke } from "@tauri-apps/api/core";
+import { keepRecoveryKey } from "@/lib/recoveryKey";
 
 export type Status = {
   /** A license is activated on this Mac. dotsafe asks for one before anything else. */
@@ -358,13 +359,15 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   status: () => call<Status>("status"),
   folderHasVault: (path: string) => call<boolean>("folder_has_vault", { path }),
-  createVault: (path: string, password: string) => call<string>("create_vault", { path, password }),
+  createVault: (path: string, password: string) =>
+    call<string>("create_vault", { path, password }).then(keepRecoveryKey),
   connectVault: (path: string, password: string) => call<void>("connect_vault", { path, password }),
   unlock: (password: string) => call<void>("unlock", { password }),
   unlockWithRecovery: (recoveryKey: string) => call<void>("unlock_with_recovery", { recoveryKey }),
   changePassword: (currentPassword: string | null, newPassword: string) =>
     call<void>("change_password", { currentPassword, newPassword }),
-  resetRecoveryKey: (password: string) => call<string>("reset_recovery_key", { password }),
+  resetRecoveryKey: (password: string) =>
+    call<string>("reset_recovery_key", { password }).then(keepRecoveryKey),
   setAutoLock: (minutes: number) => call<void>("set_auto_lock", { minutes }),
   lock: () => call<void>("lock"),
 
@@ -435,7 +438,7 @@ export const api = {
 
   bucketHasVault: (bucket: BucketInput) => call<boolean>("bucket_has_vault", { bucket }),
   createBucketVault: (bucket: BucketInput, password: string) =>
-    call<string>("create_bucket_vault", { bucket, password }),
+    call<string>("create_bucket_vault", { bucket, password }).then(keepRecoveryKey),
   connectBucketVault: (bucket: BucketInput, password: string) =>
     call<void>("connect_bucket_vault", { bucket, password }),
   syncNow: () => call<SyncView>("sync_now"),
@@ -446,7 +449,8 @@ export const api = {
   /** Downloads, installs and restarts the app; emits `update-progress`. */
   installUpdate: () => call<void>("install_update"),
   webdavHasVault: (webdav: WebDavInput) => call<boolean>("webdav_has_vault", { webdav }),
-  createWebdavVault: (webdav: WebDavInput, password: string) => call<string>("create_webdav_vault", { webdav, password }),
+  createWebdavVault: (webdav: WebDavInput, password: string) =>
+    call<string>("create_webdav_vault", { webdav, password }).then(keepRecoveryKey),
   connectWebdavVault: (webdav: WebDavInput, password: string) => call<void>("connect_webdav_vault", { webdav, password }),
   /** `null` turns backups off. */
   setBackupDir: (path: string | null) => call<void>("set_backup_dir", { path }),
@@ -460,7 +464,8 @@ export const api = {
   /** Copies the code just made; the clipboard clears like any copied secret. */
   copyEnrollmentCode: () => call<void>("copy_enrollment_code"),
   /** Re-keys the vault; returns the new recovery key. */
-  revokeDevice: (deviceId: string, password: string) => call<string>("revoke_device", { deviceId, password }),
+  revokeDevice: (deviceId: string, password: string) =>
+    call<string>("revoke_device", { deviceId, password }).then(keepRecoveryKey),
   connectWithCode: (where: { path: string } | { bucket: BucketInput }, code: string) =>
     call<void>("connect_with_code", { ...where, code }),
   /** `lifetime: null` denies. */

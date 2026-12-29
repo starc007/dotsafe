@@ -935,8 +935,19 @@ fn backups_and_moving_the_vault_from_the_app() {
     assert_eq!(taken["message"], "That folder already holds a vault. Pick an empty one.");
     let target = tempfile::tempdir().unwrap();
     let new_home = target.path().join("vault");
+    let leaked = uuid::Uuid::new_v4();
+    if let Some(config) = desktop.state.0.lock().unwrap().config.as_mut() {
+        config.rotation_queue = Some(dotsafe_core::RotationQueue { since: 1, device: "Lost laptop".into() });
+        config.share_queue = vec![leaked];
+    }
     let old = desktop.ok("move_vault_to_folder", json!({ "path": new_home }));
     assert_eq!(old, json!(dir.path().display().to_string()));
+    {
+        let session = desktop.state.0.lock().unwrap();
+        let config = session.config.as_ref().unwrap();
+        assert!(config.rotation_queue.is_some(), "what's left to rotate moves with the vault");
+        assert_eq!(config.share_queue, [leaked]);
+    }
     assert_eq!(desktop.ok("get_settings", json!({}))["vaultPath"], json!(new_home.display().to_string()));
     assert_eq!(desktop.ok("reveal_variable", json!({ "environmentId": dev, "key": "API_KEY" })), "sk_app");
 
