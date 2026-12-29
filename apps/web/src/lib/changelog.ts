@@ -18,6 +18,21 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.2.3',
+    date: '2026-12-29',
+    title: 'Safer rotation, approvals and recovery keys',
+    changes: [
+      'Rotating or rolling back a secret only marks an old key retired once it has been revoked. Keys retired in earlier versions may still work at the provider, so check there if you rotated one.',
+      'A second agent request no longer replaces the one you are answering, and approvals given after the vault locks are not kept.',
+      'Removing a device always shows the new recovery key, and it stays on screen if the vault locks before you save it.',
+      'Moving the vault keeps the list of values left to rotate.',
+      'If the Touch ID key on a Mac is missing or damaged, your next password unlock replaces it.',
+      'Add several variables at once, one per row.',
+      'Switching between projects with many variables is quick again.',
+      'Import errors clear once the text or files are valid, and a project created from Secrets opens right away.',
+    ],
+  },
+  {
     version: '0.2.2',
     date: '2026-12-13',
     title: 'Sync fix for Cloudflare R2',
