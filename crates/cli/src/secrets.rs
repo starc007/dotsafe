@@ -329,9 +329,10 @@ fn run_on(ctx: &Ctx, cmd: SecretCmd) -> Result<()> {
                 read_value(&format!("New value for {}: ", secret.name), stdin)?
             };
             let note = note.or_else(|| leaked.then(|| "Leaked".to_string()));
-            secret.rotate(value.as_str(), note, ctx.stamp())?;
             if leaked {
-                secret.retire_previous(ctx.stamp());
+                secret.replace_leaked(value.as_str(), note, ctx.stamp())?;
+            } else {
+                secret.rotate(value.as_str(), note, ctx.stamp())?;
             }
             let name = secret.name.clone();
             let id = secret.id;
@@ -376,6 +377,10 @@ fn run_on(ctx: &Ctx, cmd: SecretCmd) -> Result<()> {
             let mut secret = find(&ctx.vault.secrets()?, &secret)?.clone();
             secret.roll_back(ctx.stamp())?;
             eprintln!("{} is back to its previous value.", secret.name);
+            eprintln!(
+                "The value it replaced may still work. Once nothing uses it, run `dotsafe secret retire {}`.",
+                secret.name
+            );
             ctx.vault.put(Record::Secret(secret))?;
         }
         SecretCmd::History { secret } => {

@@ -46,6 +46,8 @@ dotsafe secret rollback STRIPE_KEY      # back to the previous value
 dotsafe secret restore STRIPE_KEY 3     # make version 3 current again
 ```
 
+A value you replace or roll back from stays listed as previous until you retire it, however many times you rotate. `dotsafe secret retire` retires all of them, and revokes each key first if the secret has a provider.
+
 ## Rotation policies
 
 Give a secret a rotation interval and dotsafe tells you when it's due.

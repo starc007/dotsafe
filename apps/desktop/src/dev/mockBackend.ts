@@ -500,11 +500,16 @@ function unlinkedCopies(s: MockSecret) {
       .map(([key, v]) => ({ projectId: e.projectId, project: projects.get(e.projectId), environmentId: e.id, environment: e.name, key, outdated: v !== current })),
   );
 }
+/** Returns the version it replaced, which a leak retires at once. */
 function promote(s: MockSecret, now: number) {
+  const staged = s.versions.find((v) => v.state === "pending");
+  const replaced = s.versions.find((v) => v.state === "current");
   for (const v of s.versions) {
-    const next = v.state === "pending" ? "current" : v.state === "current" ? "previous" : v.state === "previous" ? "retired" : null;
+    const used = v.state === "current" || v.state === "previous";
+    const next = v === staged ? "current" : used && v.value === staged?.value ? "retired" : v === replaced ? "previous" : null;
     if (next) Object.assign(v, { state: next, changedAt: now });
   }
+  return replaced;
 }
 const newValue = (value: string | null | undefined) =>
   value ?? Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 40);
@@ -873,9 +878,11 @@ export function installMockBackend() {
           const now = Date.now();
           const value = svc.guided ? a.pasted.trim() : `sk-mock-${now}`;
           s.versions.push({ id: id(), value, state: "pending", createdAt: now, changedAt: now, note: svc.guided ? `Made in ${svc.label}` : `Issued by ${c.name}` });
-          promote(s, now);
+          const replaced = promote(s, now);
           const revokedOld = (Boolean(a.leaked) || !svc.overlap) && !svc.manualRevoke;
-          if (revokedOld) for (const v of s.versions) if (v.state === "previous") Object.assign(v, { state: "retired", changedAt: now });
+          if (revokedOld)
+            for (const v of s.versions)
+              if (v.state === "previous" && (!svc.overlap || v === replaced)) Object.assign(v, { state: "retired", changedAt: now });
           return { checkFailed: null, promoted: true, revokedOld, pushes: pushAll(s.id) };
         }
         case "list_proxy_profiles":
@@ -1049,8 +1056,10 @@ export function installMockBackend() {
         }
         case "roll_back_secret": {
           const s = secret(a.id);
-          const previous = s.versions.find((v) => v.state === "previous") ?? fail("other", "there's no previous value to go back to");
-          for (const v of s.versions) if (v.state === "current") Object.assign(v, { state: "retired", changedAt: Date.now() });
+          const previous =
+            s.versions.filter((v) => v.state === "previous").sort((x, y) => y.changedAt - x.changedAt)[0] ??
+            fail("other", "there's no previous value to go back to");
+          for (const v of s.versions) if (v.state === "current") Object.assign(v, { state: "previous", changedAt: Date.now() });
           Object.assign(previous, { state: "current", changedAt: Date.now() });
           return secretDetail(s);
         }
@@ -1065,8 +1074,8 @@ export function installMockBackend() {
           const now = Date.now();
           for (const v of s.versions) if (v.state === "pending") Object.assign(v, { state: "retired", value: null, changedAt: now });
           s.versions.push({ id: id(), value: newValue(a.value), state: "pending", createdAt: now, changedAt: now, note: "Leaked" });
-          promote(s, now);
-          for (const v of s.versions) if (v.state === "previous") Object.assign(v, { state: "retired", changedAt: now });
+          const leaked = promote(s, now);
+          if (leaked) Object.assign(leaked, { state: "retired", changedAt: now });
           return secretDetail(s);
         }
         case "restore_secret_version": {

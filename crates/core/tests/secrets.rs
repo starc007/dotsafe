@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use dotsafe_core::{Entry, Environment, Error, FolderStore, KdfParams, Record, Secret, Stamp, Vault};
+use dotsafe_core::{Entry, Environment, Error, FolderStore, KdfParams, Record, Secret, Stamp, Vault, VersionState};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -74,6 +74,45 @@ fn deleted_and_missing_secrets_resolve_to_nothing() {
     let secrets = vault.secrets().unwrap();
     assert!(secrets.get(secret.id).is_none());
     assert_eq!(secrets.resolve(&env).collect::<Vec<_>>(), [("PLAIN", "x")]);
+}
+
+fn state_of(secret: &Secret, value: &str) -> VersionState {
+    secret.versions().into_iter().find(|(_, v)| v.value.as_deref() == Some(value)).unwrap().1.state
+}
+
+#[test]
+fn replaced_values_stay_previous_until_retired() {
+    let (_dir, vault, mut secret, _env) = setup();
+    let device = Uuid::new_v4();
+    secret.rotate("second", None, vault.stamp(device)).unwrap();
+    secret.rotate("third", None, vault.stamp(device)).unwrap();
+    assert_eq!(state_of(&secret, "sk_live_old"), VersionState::Previous, "nobody revoked it");
+    assert_eq!(state_of(&secret, "second"), VersionState::Previous);
+
+    // Rolling back goes to the newest one, and keeps what it replaced.
+    secret.roll_back(vault.stamp(device)).unwrap();
+    assert_eq!(secret.current_value(), Some("second"));
+    assert_eq!(state_of(&secret, "third"), VersionState::Previous);
+
+    // A leak retires the leaked value only.
+    secret.replace_leaked("fourth", None, vault.stamp(device)).unwrap();
+    assert_eq!(state_of(&secret, "second"), VersionState::Retired);
+    assert_eq!(state_of(&secret, "sk_live_old"), VersionState::Previous);
+    assert_eq!(secret.retire_previous(vault.stamp(device)), 2);
+}
+
+#[test]
+fn a_restored_value_isnt_also_previous() {
+    let (_dir, vault, mut secret, _env) = setup();
+    let device = Uuid::new_v4();
+    let old = secret.current().unwrap().0;
+    secret.rotate("new", None, vault.stamp(device)).unwrap();
+    secret.restore(old, vault.stamp(device)).unwrap();
+    assert_eq!(secret.current_value(), Some("sk_live_old"));
+    let versions = secret.versions();
+    let previous: Vec<_> =
+        versions.iter().filter(|(_, v)| v.state == VersionState::Previous).map(|(_, v)| v.value.as_deref()).collect();
+    assert_eq!(previous, [Some("new")], "retiring must not revoke the live value");
 }
 
 #[test]

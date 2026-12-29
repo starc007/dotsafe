@@ -483,8 +483,7 @@ pub async fn rotate_leaked_secret(
                     Some(_) => return Err(CmdError::other("Enter the new value.")),
                     None => secret.policy.generator.clone().unwrap_or_default().generate()?,
                 };
-                secret.rotate(value.as_str(), Some("Leaked".into()), s.stamp()?)?;
-                secret.retire_previous(s.stamp()?);
+                secret.replace_leaked(value.as_str(), Some("Leaked".into()), s.stamp()?)?;
                 Ok(())
             })
         })

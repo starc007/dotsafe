@@ -75,7 +75,7 @@ A new record kind, `secret`:
 2. **Distribute:** push the pending value to deploy targets that support staged values. Otherwise this step is folded into promote.
 3. **Verify:** the plugin's check (for example, an authenticated "who am I" call with the new key), or the user confirms by hand.
 4. **Promote:** pending becomes `current`, and the old value becomes `previous`. Every referencing environment now resolves to the new value, and targets are pushed.
-5. **Revoke old:** the plugin revokes the old key at the provider, or shows a checklist with links when there's no API. The old version becomes `retired`.
+5. **Revoke old:** the plugin revokes the old key at the provider, or shows a checklist with links when there's no API. The old version becomes `retired`. Only this step (or a leak, for the leaked key alone) retires a value: rotating again or rolling back leaves the replaced one `previous`, since it may still work.
 
 Each step is written to the audit log ([agents.md](agents.md#audit-log)). Agents can propose a rotation, but every step that changes a provider or a target needs the user's approval.
 
