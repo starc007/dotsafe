@@ -127,7 +127,7 @@ export function VaultScreen({ onLocked }: { onLocked: () => void }) {
   async function createProject(name: string) {
     const project = await api.createProject(name);
     await load();
-    setSelectedId(project.id);
+    selectProject(project.id);
     setCreating(false);
   }
 

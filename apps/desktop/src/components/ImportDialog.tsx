@@ -99,6 +99,8 @@ export function ImportForm({
   useEffect(() => {
     if (!source) {
       setPreview(null);
+      setPreviewing(false);
+      setError(null);
       return;
     }
     let current = true;
@@ -106,9 +108,14 @@ export function ImportForm({
     const timer = window.setTimeout(async () => {
       try {
         const next = await api.previewImport(environmentId, source);
-        if (current) setPreview(next);
+        if (!current) return;
+        setPreview(next);
+        setError(null);
       } catch (e) {
-        if (current) setError(message(e));
+        if (!current) return;
+        // The last preview was of something else, so it can't be imported.
+        setPreview(null);
+        setError(message(e));
       } finally {
         if (current) setPreviewing(false);
       }
