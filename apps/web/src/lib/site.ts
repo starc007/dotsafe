@@ -43,7 +43,7 @@ export const site = {
   title: 'dotsafe: the open source secret manager for developers and AI agents',
   description:
     'A local-first, open source secret manager for developers and AI agents. Keep .env secrets encrypted on your Mac and synced through iCloud, Dropbox, S3 or storage you own.',
-  price: '49',
+  price: '79',
   /** dotsafe's own profiles elsewhere, for `sameAs` in structured data. Add
    * each new one (X, Product Hunt, AlternativeTo…) here. */
   profiles: [links.github],

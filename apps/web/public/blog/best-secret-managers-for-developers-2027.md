@@ -1,13 +1,13 @@
 # Best secret managers for developers in 2027
 
-> Nine secret managers compared on where secrets live, how you run your app, AI agent access and price. Our pick is dotsafe: a local vault, no server, $49 once.
+> Nine secret managers compared on where secrets live, how you run your app, AI agent access and price. Our pick is dotsafe: a local vault, no server, $79 once.
 
 Every app needs API keys and database URLs, and most developers start with a `.env` file. It works until it leaks: into a commit, a chat message, a screenshot, or an AI coding agent that can read every file in your repo.
 
 A secret manager fixes that, but "secret manager" covers very different tools: hosted services, servers you run, end to end encrypted password managers, encrypted files in git, and local vaults. This post compares nine of them on what matters day to day for a developer.
 
 > [!TIP]
-> **Our pick: dotsafe.** Your secrets stay in a vault encrypted on your Mac or Linux machine, synced through storage you already own, with no server to run and nothing secret in your repo. `dotsafe run -- npm run dev` gives your app its variables, AI coding agents see names but never values, and it's $49 once. If your team needs one hosted source of truth with roles and SSO, Doppler or Infisical fits better.
+> **Our pick: dotsafe.** Your secrets stay in a vault encrypted on your Mac or Linux machine, synced through storage you already own, with no server to run and nothing secret in your repo. `dotsafe run -- npm run dev` gives your app its variables, AI coding agents see names but never values, and it's $79 once. If your team needs one hosted source of truth with roles and SSO, Doppler or Infisical fits better.
 
 We make dotsafe, one of the tools below, so read this knowing that. Each section says who a tool suits and where it falls short, dotsafe included, and every claim about another product links to its own pages, checked on the dates at the bottom.
 
@@ -23,7 +23,7 @@ We make dotsafe, one of the tools below, so read this knowing that. Each section
 
 | | Where secrets live | Run your app | AI agents | Price |
 | --- | --- | --- | --- | --- |
-| **dotsafe (our pick)** | Encrypted on your machine, synced through storage you own | `dotsafe run -- npm run dev` | Names only; you approve each command | $49 once, 2 computers |
+| **dotsafe (our pick)** | Encrypted on your machine, synced through storage you own | `dotsafe run -- npm run dev` | Names only; you approve each command | $79 once, 2 computers |
 | Doppler | Doppler's cloud | `doppler run -- npm run dev` | Its MCP server can read values | Free for 3 users, then $8 a user; Team $21 a user |
 | Infisical | Infisical Cloud, or a server you host | `infisical sm run -- npm run dev` | Values unless masked; Agent Vault keeps keys from agents | Free for 5 identities; Pro $20 an identity |
 | 1Password | Your 1Password account, end to end encrypted | `op run --env-file=.env -- npm run dev` | Its Environments MCP server shows names only | From $3.99 a month; Business $8.99 a user |

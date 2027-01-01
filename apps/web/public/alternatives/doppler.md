@@ -14,7 +14,7 @@ dotsafe keeps your secrets encrypted on your Mac, end to end, and syncs them thr
 | Encryption | End to end: only your devices can decrypt | On Doppler's servers, with per-workplace keys wrapped by cloud KMS |
 | Account needed | No | Yes |
 | Source code | Open source, MIT | CLI and MCP server are Apache-2.0; the service is closed source |
-| Price | $49 once, up to 2 computers (Mac or Linux) | Free for 3 users, then $8 a user; Team plan $21 a user per month |
+| Price | $79 once, up to 2 computers (Mac or Linux) | Free for 3 users, then $8 a user; Team plan $21 a user per month |
 | AI agents | Agents run approved commands and never get values; output is redacted | MCP server (experimental) whose tools can read secret values |
 | Works offline | Yes | From an encrypted snapshot of recently fetched secrets |
 | Local dev | `dotsafe run -- npm run dev` | `doppler run -- npm run dev` |

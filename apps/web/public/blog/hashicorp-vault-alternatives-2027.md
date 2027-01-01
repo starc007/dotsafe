@@ -5,7 +5,7 @@
 HashiCorp Vault can do almost anything with secrets: dynamic database credentials, PKI, encryption as a service, fine-grained policies. It also asks a lot: a server to run, unsealing, storage, upgrades, and since version 1.15, the Business Source License instead of an open source one.
 
 > [!TIP]
-> **Our pick: dotsafe.** If your Vault mostly holds API keys and database URLs for your own apps, you don't need a secrets server. dotsafe keeps them encrypted on your Mac, synced through storage you already own, with nothing to run, unseal or upgrade. AI coding agents never get a value, it's open source (MIT), and it's $49 once. If you need dynamic credentials, PKI or policies across a company, OpenBao is the straight swap.
+> **Our pick: dotsafe.** If your Vault mostly holds API keys and database URLs for your own apps, you don't need a secrets server. dotsafe keeps them encrypted on your Mac, synced through storage you already own, with nothing to run, unseal or upgrade. AI coding agents never get a value, it's open source (MIT), and it's $79 once. If you need dynamic credentials, PKI or policies across a company, OpenBao is the straight swap.
 
 Most people looking for a Vault alternative want one of three things: **something much simpler** for their own app secrets, **the same thing under an open source license**, or **the same job without running a server**. This post sorts the alternatives that way.
 
@@ -15,7 +15,7 @@ We make dotsafe, one of the tools below, so read this knowing that. Each section
 
 | | Kind | You run a server | License | Price |
 | --- | --- | --- | --- | --- |
-| **dotsafe (our pick)** | Local encrypted vault | No | MIT | $49 once, 2 computers |
+| **dotsafe (our pick)** | Local encrypted vault | No | MIT | $79 once, 2 computers |
 | HashiCorp Vault | Secrets infrastructure | Yes, or pay for HCP Vault Dedicated | Business Source License 1.1 | Community edition free to self-host |
 | OpenBao | Vault fork | Yes | MPL 2.0 | Free |
 | Infisical | Secrets platform | Optional: cloud or self-hosted | MIT, enterprise features separate | Free for 5 identities; Pro $20 an identity |
