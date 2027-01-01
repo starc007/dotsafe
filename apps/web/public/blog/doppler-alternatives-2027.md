@@ -5,7 +5,7 @@
 Doppler is a good hosted secrets service, and for many teams it's the right one. People look for an alternative for a few reasons: per-user pricing that grows with the team, secrets that live on someone else's servers, an MCP server that can hand values to AI agents, or simply wanting something that works offline.
 
 > [!TIP]
-> **Our pick: dotsafe.** It keeps Doppler's `run` workflow, with projects and environments, but your secrets stay encrypted on your Mac and sync through storage you already own. There's no server holding them, it works offline, AI agents never get a value, and it's $49 once instead of a monthly bill per user. If your team needs roles, SSO and change requests, Infisical is the better fit.
+> **Our pick: dotsafe.** It keeps Doppler's `run` workflow, with projects and environments, but your secrets stay encrypted on your Mac and sync through storage you already own. There's no server holding them, it works offline, AI agents never get a value, and it's $79 once instead of a monthly bill per user. If your team needs roles, SSO and change requests, Infisical is the better fit.
 
 This post compares seven alternatives on those points. We make dotsafe, so read this knowing that. Each section says who a tool suits, dotsafe included, and every claim about another product links to its own docs, checked on the dates at the bottom.
 
@@ -13,7 +13,7 @@ This post compares seven alternatives on those points. We make dotsafe, so read 
 
 | | Where secrets live | Server can decrypt | Run your app | Price |
 | --- | --- | --- | --- | --- |
-| **dotsafe (our pick)** | Encrypted on your Mac, synced through storage you own | No server | `dotsafe run -- npm run dev` | $49 once, 2 computers |
+| **dotsafe (our pick)** | Encrypted on your Mac, synced through storage you own | No server | `dotsafe run -- npm run dev` | $79 once, 2 computers |
 | Doppler | Doppler's cloud | Yes | `doppler run -- npm run dev` | Free for 3 users, then $8 a user; Team $21 a user |
 | Infisical | Infisical Cloud, or a server you host | Yes | `infisical sm run -- npm run dev` | Free for 5 identities; Pro $20 an identity |
 | 1Password | Your 1Password cloud account | No (end to end) | `op run --environment <id> -- npm run dev` | From $3.99 a month; Business $8.99 a user |

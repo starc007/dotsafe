@@ -13,7 +13,7 @@ dotsafe solves the same problem from the other side: there is no `.env` file at 
 | Where secrets live | Encrypted vault on your Mac, synced through storage you own | Encrypted `.env` files committed to git |
 | The key that unlocks them | Your master password, Touch ID, or a device key in the Keychain | A private key in `.env.keys`, your OS keychain, a password manager, or the paid Armor service |
 | Source code | Open source, MIT | Open source, BSD 3-Clause (Armor is paid) |
-| Price | $49 once, up to 2 computers (Mac or Linux) | Free; Armor from $5 a month |
+| Price | $79 once, up to 2 computers (Mac or Linux) | Free; Armor from $5 a month |
 | AI agents | Agents run approved commands and never get values; output is redacted | `dotenvx run` gives a process the real values; redacting them in output is announced for dotenvx 3.0 |
 | Approval | Touch ID per command, with an audit log | None locally; Armor adds approval and audit on decrypt |
 | Rotation | Built in, through OpenAI, Cloudflare and AWS | Edit and re-encrypt the file |

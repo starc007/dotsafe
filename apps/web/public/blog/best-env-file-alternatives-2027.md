@@ -15,7 +15,7 @@ We make dotsafe, one of the tools below. Each section says who a tool suits, and
 
 | | Approach | What goes in git | What unlocks the secrets | Run your app | Price |
 | --- | --- | --- | --- | --- | --- |
-| **dotsafe (our pick)** | Local encrypted vault | A link file with ids only | Your master password or Touch ID | `dotsafe run -- npm run dev` | $49 once, 2 computers |
+| **dotsafe (our pick)** | Local encrypted vault | A link file with ids only | Your master password or Touch ID | `dotsafe run -- npm run dev` | $79 once, 2 computers |
 | direnv | Loads env per directory | Up to you; usually nothing | Nothing: it doesn't encrypt | `cd` into the directory | Free, MIT |
 | dotenvx | Encrypted `.env` in git | The encrypted `.env` | A private key in `.env.keys` | `dotenvx run -- npm run dev` | Free, BSD 3-Clause |
 | SOPS | Encrypted file in git | The encrypted file | age, PGP or a cloud KMS key | `sops exec-env secrets.enc.env 'npm run dev'` | Free, MPL 2.0 |

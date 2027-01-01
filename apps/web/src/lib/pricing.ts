@@ -1,8 +1,8 @@
 /** The one paid plan (there's no free version), on the pricing page and in
  * the Markdown copy for agents. The price is a placeholder until launch. */
 export const PLAN = {
-  was: '$79',
-  price: '$49',
+  was: '$99',
+  price: '$79',
   term: 'one-time',
   blurb: 'Everything dotsafe does, on up to 2 computers. Pay once, every update included.',
   perks: [

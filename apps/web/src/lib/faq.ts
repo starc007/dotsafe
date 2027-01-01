@@ -23,7 +23,7 @@ export const FAQ = [
   },
   {
     q: 'Is there a free version?',
-    a: "No. dotsafe is $49, paid once, for up to 2 computers (Mac or Linux). You enter your license key the first time you open the app or the CLI.",
+    a: "No. dotsafe is $79, paid once, for up to 2 computers (Mac or Linux). You enter your license key the first time you open the app or the CLI.",
   },
   {
     q: 'Can I move my license to another Mac?',

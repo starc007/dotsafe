@@ -14,7 +14,7 @@ dotsafe takes the other route: no secrets file in the repo at all. Variables liv
 | What's encrypted | Names and values | Values; keys stay in cleartext |
 | The key that unlocks them | Your master password, Touch ID, or a device key in the Keychain | age or PGP keys, AWS KMS, GCP KMS, Azure Key Vault, HuaweiCloud KMS or HashiCorp Vault |
 | Source code | Open source, MIT | Open source, MPL-2.0 |
-| Price | $49 once, up to 2 computers (Mac or Linux) | Free (cloud KMS calls are billed by your provider) |
+| Price | $79 once, up to 2 computers (Mac or Linux) | Free (cloud KMS calls are billed by your provider) |
 | Run a command | `dotsafe run -- npm run dev` | `sops exec-env secrets.enc.yaml 'npm run dev'` |
 | AI agents | Agents run approved commands and never get values; output is redacted | No agent controls; whatever can use your key can decrypt every value |
 | Rotation | Rotates the API key itself, through OpenAI, Cloudflare and AWS | `sops rotate` replaces the file's data key; the secrets stay the same |

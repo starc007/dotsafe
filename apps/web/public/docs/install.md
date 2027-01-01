@@ -61,7 +61,7 @@ What's different on Linux:
 
 ## Activate your license
 
-dotsafe is paid, with no free version: one license is $49 and covers up to 2 computers, Mac or Linux. See [pricing](/pricing). Activate it once, in the app or the CLI. Both read the same license, so either is enough.
+dotsafe is paid, with no free version: one license is $79 and covers up to 2 computers, Mac or Linux. See [pricing](/pricing). Activate it once, in the app or the CLI. Both read the same license, so either is enough.
 
 ```bash
 dotsafe license activate <key>

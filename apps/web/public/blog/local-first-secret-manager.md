@@ -56,7 +56,7 @@ dotsafe is a local-first secret manager for developers and their AI agents:
 - **No dotsafe server holds your vault.** The only server dotsafe runs checks licenses.
 - **AI agents never get values.** They see names, ask to run a command, and you approve it. Output comes back with secrets replaced by `[dotsafe:NAME]`.
 
-It's open source (MIT) and costs $49 once for up to 2 computers, Mac or Linux. Read [how the vault is encrypted](/docs/security), or compare it with [Doppler](/alternatives/doppler), [Infisical](/alternatives/infisical) and [1Password](/alternatives/1password).
+It's open source (MIT) and costs $79 once for up to 2 computers, Mac or Linux. Read [how the vault is encrypted](/docs/security), or compare it with [Doppler](/alternatives/doppler), [Infisical](/alternatives/infisical) and [1Password](/alternatives/1password).
 
 ## Sources
 
